@@ -1,0 +1,698 @@
+[
+  {
+    "id": "G-01",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "U63241UP2023PTC100000",
+    "expected_cins": [
+      "U63241UP2023PTC100000"
+    ],
+    "notes": "Exact uppercase 21-char CIN"
+  },
+  {
+    "id": "G-02",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "u91543 wb 1991 ptc 100411",
+    "expected_cins": [
+      "U91543WB1991PTC100411"
+    ],
+    "notes": "Lowercase CIN with spaces"
+  },
+  {
+    "id": "G-03",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "U16488-TG-1997-PTC-100685",
+    "expected_cins": [
+      "U16488TG1997PTC100685"
+    ],
+    "notes": "Hyphenated CIN"
+  },
+  {
+    "id": "G-04",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "u86586mh2014plc102740",
+    "expected_cins": [
+      "U86586MH2014PLC102740"
+    ],
+    "notes": "Lowercase PLC CIN without spaces"
+  },
+  {
+    "id": "G-05",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "  U26441RJ1988PLC100137  ",
+    "expected_cins": [
+      "U26441RJ1988PLC100137"
+    ],
+    "notes": "Exact CIN with surrounding spaces"
+  },
+  {
+    "id": "G-06",
+    "category": "exact_cin",
+    "evaluation_type": "single",
+    "query": "U98736TG2000PTC157129",
+    "expected_cins": [
+      "U98736TG2000PTC157129"
+    ],
+    "notes": "Exact CIN for duplicate-name company with old_name"
+  },
+  {
+    "id": "G-07",
+    "category": "partial_cin",
+    "evaluation_type": "single",
+    "query": "U63241",
+    "expected_cins": [
+      "U63241UP2023PTC100000"
+    ],
+    "notes": "Unique 6-char CIN prefix (listing + industry code)"
+  },
+  {
+    "id": "G-08",
+    "category": "partial_cin",
+    "evaluation_type": "single",
+    "query": "100000",
+    "expected_cins": [
+      "U63241UP2023PTC100000"
+    ],
+    "notes": "Unique 6-char registration sequence suffix"
+  },
+  {
+    "id": "G-09",
+    "category": "partial_cin",
+    "evaluation_type": "multi_ordered",
+    "query": "MH2014",
+    "expected_cins": [
+      "U69098MH2014PTC121372",
+      "U86586MH2014PLC102740"
+    ],
+    "notes": "6-char state+year partial CIN (Active before Under Liquidation)"
+  },
+  {
+    "id": "G-10",
+    "category": "partial_cin",
+    "evaluation_type": "multi_ordered",
+    "query": "UP2023",
+    "expected_cins": [
+      "U44070UP2023PTC172199",
+      "U63241UP2023PTC100000",
+      "U20628UP2023PTC140826"
+    ],
+    "notes": "6-char state+year partial CIN across 3 companies"
+  },
+  {
+    "id": "G-11",
+    "category": "partial_cin",
+    "evaluation_type": "no_match",
+    "query": "U6324",
+    "expected_cins": [],
+    "notes": "5-char CIN fragment is below proposed 6-char minimum partial CIN length"
+  },
+  {
+    "id": "G-12",
+    "category": "close_cin",
+    "evaluation_type": "close_cin",
+    "query": "U63241UP2023PTC100001",
+    "expected_cins": [
+      "U63241UP2023PTC100000"
+    ],
+    "notes": "1-digit substitution at end of full CIN -> Close number"
+  },
+  {
+    "id": "G-13",
+    "category": "close_cin",
+    "evaluation_type": "close_cin",
+    "query": "U26441RJ1988PLC100173",
+    "expected_cins": [
+      "U26441RJ1988PLC100137"
+    ],
+    "notes": "1 adjacent transposition at end of full CIN -> Close number"
+  },
+  {
+    "id": "G-14",
+    "category": "close_cin",
+    "evaluation_type": "close_cin",
+    "query": "U6324UP2023PTC100000",
+    "expected_cins": [
+      "U63241UP2023PTC100000"
+    ],
+    "notes": "1 missing digit in middle (20-char CIN, not a substring) -> Close number"
+  },
+  {
+    "id": "G-15",
+    "category": "exact_single_name",
+    "evaluation_type": "single",
+    "query": "Udayan Infra Limited",
+    "expected_cins": [
+      "U64183RJ1994PLC104521"
+    ],
+    "notes": "Unique company across all current and old names"
+  },
+  {
+    "id": "G-16",
+    "category": "exact_single_name",
+    "evaluation_type": "single",
+    "query": "Falconry Chemicals Limited",
+    "expected_cins": [
+      "U14443RJ2010PLC117399"
+    ],
+    "notes": "Unique public limited company"
+  },
+  {
+    "id": "G-17",
+    "category": "exact_single_name",
+    "evaluation_type": "single",
+    "query": "Everline Infra (India) Private Limited",
+    "expected_cins": [
+      "U94447TG1988PTC117947"
+    ],
+    "notes": "Unique company with (India)"
+  },
+  {
+    "id": "G-18",
+    "category": "exact_single_name",
+    "evaluation_type": "single",
+    "query": "Westbrooke Electricals India Private Limited",
+    "expected_cins": [
+      "U47588MH2011PTC115344"
+    ],
+    "notes": "Unique company with India"
+  },
+  {
+    "id": "G-19",
+    "category": "exact_single_name",
+    "evaluation_type": "single",
+    "query": "Nilgirica Infra Private Limited",
+    "expected_cins": [
+      "U57268TN2013PTC125482"
+    ],
+    "notes": "Unique company"
+  },
+  {
+    "id": "G-20",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Manthan Logistics Private Limited",
+    "expected_cins": [
+      "U10578RJ2006PTC147813",
+      "U98736TG2000PTC157129",
+      "U16488TG1997PTC100685",
+      "U41667KA1994PTC104110",
+      "U36240MH2012PTC125756",
+      "U42931RJ2008PTC175761",
+      "U10105KL2018PLC137675"
+    ],
+    "notes": "All companies sharing 'Manthan Logistics Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-21",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Kaveriya Trading Private Limited",
+    "expected_cins": [
+      "U80190KA2024PTC165760",
+      "U36548UP1993PTC155348",
+      "U34950MH2019PTC101370",
+      "U66002MH2011PTC161650",
+      "U50182KA1985PTC129592",
+      "U63583TN2003PTC100274"
+    ],
+    "notes": "All companies sharing 'Kaveriya Trading Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-22",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Chandika Textiles Private Limited",
+    "expected_cins": [
+      "U48131KA2018PTC181652",
+      "U64234WB1998PTC181515",
+      "U63241UP2023PTC100000",
+      "U39395MH1999PTC101781",
+      "U70567UP2022PTC176720"
+    ],
+    "notes": "All companies sharing 'Chandika Textiles Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-23",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Parvatiya Trading Private Limited",
+    "expected_cins": [
+      "U77625KA1992PTC100548",
+      "U42326GJ1987PTC107946",
+      "U77445KL2011PTC134935",
+      "U32060KA1993PTC130414",
+      "U89253WB2024PTC177131"
+    ],
+    "notes": "All companies sharing 'Parvatiya Trading Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-24",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Quillon Agro India Private Limited",
+    "expected_cins": [
+      "U91543WB1991PTC100411",
+      "U63545DL2023PTC158499",
+      "U35784DL2016PTC130003",
+      "U20733UP1987PTC136716",
+      "U70390KA1988PTC163979"
+    ],
+    "notes": "All companies sharing 'Quillon Agro India Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-25",
+    "category": "duplicate_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Yashodeep Agro Private Limited",
+    "expected_cins": [
+      "U49764DL2015PTC170829",
+      "U80156RJ2000PTC102055",
+      "U88446RJ1997PTC180419",
+      "U20269DL1985PTC126715",
+      "U58233WB1995PTC123153",
+      "U54185TN2012PLC152745",
+      "U43645GJ2005PLC112878"
+    ],
+    "notes": "All companies sharing 'Yashodeep Agro Private Limited' (plus any India/form variants below exact matches)"
+  },
+  {
+    "id": "G-26",
+    "category": "current_plus_old_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Harbourly Electricals Private Limited",
+    "expected_cins": [
+      "U78609RJ2019PTC145210",
+      "U35672MH2006PTC114659",
+      "U51316GJ2005PLC151786",
+      "U53661WB1995PLC121783",
+      "U80635KL2019PTC169733",
+      "U16488TG1997PTC100685",
+      "U24342WB1990PLC180556"
+    ],
+    "notes": "1 exact current match first, then 2 old_name matches ('Formerly'), above India variant"
+  },
+  {
+    "id": "G-27",
+    "category": "current_plus_old_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Vasundhra Healthcare Private Limited",
+    "expected_cins": [
+      "U80635KL2019PTC169733",
+      "U69439KL2013PTC117536",
+      "U43824KA2019PTC172473",
+      "U51307DL2011PTC152060",
+      "U42723KL2017PTC114385"
+    ],
+    "notes": "2 current matches (Active then Under Liquidation) before 1 old_name match (Active)"
+  },
+  {
+    "id": "G-28",
+    "category": "current_plus_old_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Parvatiya Agro Private Limited",
+    "expected_cins": [
+      "U72092WB2015PTC111645",
+      "U36578TG1987PTC171103",
+      "U79530TN2001PTC112330"
+    ],
+    "notes": "Amalgamated current match still ranks above Active old_name match"
+  },
+  {
+    "id": "G-29",
+    "category": "current_plus_old_name",
+    "evaluation_type": "multi_ordered",
+    "query": "Nilgirica Foods Private Limited",
+    "expected_cins": [
+      "U84331KA1987PTC148498",
+      "U85618WB2013PLC102466",
+      "U89543RJ2020PTC122468"
+    ],
+    "notes": "Strike Off current match ranks above Active old_name match"
+  },
+  {
+    "id": "G-30",
+    "category": "old_name_only",
+    "evaluation_type": "single",
+    "query": "Everline Foods Pvt Ltd",
+    "expected_cins": [
+      "U91543WB1991PTC100411"
+    ],
+    "notes": "Old-name-only match via Pvt Ltd = Private Limited"
+  },
+  {
+    "id": "G-31",
+    "category": "old_name_only",
+    "evaluation_type": "single",
+    "query": "Everline Foods Private Limited",
+    "expected_cins": [
+      "U91543WB1991PTC100411"
+    ],
+    "notes": "Old-name-only match queried with full Private Limited when stored as Pvt Ltd"
+  },
+  {
+    "id": "G-32",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Tarangini Chemicals",
+    "expected_cins": [
+      "U73577KL2009PTC120961",
+      "U78103KL2005PLC104247",
+      "U63994GJ2001PTC120139",
+      "U77309DL1993PLC147676",
+      "U35068KA2008PTC180282"
+    ],
+    "notes": "Omitted India & legal form: all 5 variants ordered solely by Active -> newest -> CIN"
+  },
+  {
+    "id": "G-33",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Tarangini Chemicals Private Limited",
+    "expected_cins": [
+      "U35068KA2008PTC180282",
+      "U73577KL2009PTC120961",
+      "U63994GJ2001PTC120139",
+      "U78103KL2005PLC104247",
+      "U77309DL1993PLC147676"
+    ],
+    "notes": "Typed Private Limited (no India): Private Limited exact first, then (India) Private Limited, then Limited"
+  },
+  {
+    "id": "G-34",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Tarangini Chemicals Pvt Ltd",
+    "expected_cins": [
+      "U35068KA2008PTC180282",
+      "U73577KL2009PTC120961",
+      "U63994GJ2001PTC120139",
+      "U78103KL2005PLC104247",
+      "U77309DL1993PLC147676"
+    ],
+    "notes": "Pvt Ltd equivalent to Private Limited"
+  },
+  {
+    "id": "G-35",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Tarangini Chemicals India Private Limited",
+    "expected_cins": [
+      "U73577KL2009PTC120961",
+      "U63994GJ2001PTC120139",
+      "U35068KA2008PTC180282",
+      "U78103KL2005PLC104247",
+      "U77309DL1993PLC147676"
+    ],
+    "notes": "Typed India Private Limited: (India) Private Limited first"
+  },
+  {
+    "id": "G-36",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Tarangini Chemicals Limited",
+    "expected_cins": [
+      "U78103KL2005PLC104247",
+      "U77309DL1993PLC147676",
+      "U35068KA2008PTC180282",
+      "U73577KL2009PTC120961",
+      "U63994GJ2001PTC120139"
+    ],
+    "notes": "Typed Limited (without Private): PLC Limited ranks above Private Limited"
+  },
+  {
+    "id": "G-37",
+    "category": "variant_india_and_legal",
+    "evaluation_type": "multi_ordered",
+    "query": "Bluepeak Infra",
+    "expected_cins": [
+      "U20298TN2003PTC150690",
+      "U26441RJ1988PLC100137",
+      "U86225WB2009PTC173706"
+    ],
+    "notes": "Omitted India & legal form: all 3 Bluepeak Infra variants ordered Active -> newest -> CIN"
+  },
+  {
+    "id": "G-38",
+    "category": "punctuation_and_case",
+    "evaluation_type": "multi_ordered",
+    "query": "  orchidale   electricals,  (india)  pvt. ltd. ",
+    "expected_cins": [
+      "U21285UP1992PTC156855",
+      "U93599UP2012PTC129181",
+      "U35223KL2024PLC106439"
+    ],
+    "notes": "Extra spaces, comma, dots in Pvt. Ltd., lowercase (india)"
+  },
+  {
+    "id": "G-39",
+    "category": "punctuation_and_case",
+    "evaluation_type": "multi_ordered",
+    "query": "YASHODEEP HEALTHCARE INDIA PVT LTD",
+    "expected_cins": [
+      "U53191MH2017PTC167130",
+      "U53389TG2014PTC159869",
+      "U12678GJ2013PTC167952",
+      "U71724WB2016PTC157814"
+    ],
+    "notes": "Uppercase query matching India and (India) Private Limited"
+  },
+  {
+    "id": "G-40",
+    "category": "punctuation_and_case",
+    "evaluation_type": "single",
+    "query": "falconry-chemicals ltd.",
+    "expected_cins": [
+      "U14443RJ2010PLC117399"
+    ],
+    "notes": "Hyphen and Ltd. abbreviation"
+  },
+  {
+    "id": "G-41",
+    "category": "joined_split_brand",
+    "evaluation_type": "single",
+    "query": "blue peak healthcare",
+    "expected_cins": [
+      "U26088TG2021PTC126852"
+    ],
+    "notes": "Split brand word 'blue peak' matches 'Bluepeak'"
+  },
+  {
+    "id": "G-42",
+    "category": "joined_split_brand",
+    "evaluation_type": "single",
+    "query": "lotus field electricals",
+    "expected_cins": [
+      "U58154GJ2000PTC122605"
+    ],
+    "notes": "Split brand word 'lotus field' matches 'Lotusfield'"
+  },
+  {
+    "id": "G-43",
+    "category": "joined_split_brand",
+    "evaluation_type": "single",
+    "query": "west brooke electricals india",
+    "expected_cins": [
+      "U47588MH2011PTC115344"
+    ],
+    "notes": "Split brand word 'west brooke' matches 'Westbrooke'"
+  },
+  {
+    "id": "G-44",
+    "category": "joined_split_brand",
+    "evaluation_type": "single",
+    "query": "udayaninfra",
+    "expected_cins": [
+      "U64183RJ1994PLC104521"
+    ],
+    "notes": "Joined brand+sector 'udayaninfra' matches 'Udayan Infra Limited'"
+  },
+  {
+    "id": "G-45",
+    "category": "prefix",
+    "evaluation_type": "single",
+    "query": "zephyrus p",
+    "expected_cins": [
+      "U34244WB2018PTC120687"
+    ],
+    "notes": "Multi-word prefix 'zephyrus p' uniquely identifies Zephyrus Packaging India Private Limited"
+  },
+  {
+    "id": "G-46",
+    "category": "prefix",
+    "evaluation_type": "single",
+    "query": "everline i",
+    "expected_cins": [
+      "U94447TG1988PTC117947"
+    ],
+    "notes": "Multi-word prefix 'everline i' uniquely identifies Everline Infra (India) Private Limited"
+  },
+  {
+    "id": "G-47",
+    "category": "all_words_any_order",
+    "evaluation_type": "single",
+    "query": "Chemicals Falconry",
+    "expected_cins": [
+      "U14443RJ2010PLC117399"
+    ],
+    "notes": "Reversed token order 'Chemicals Falconry'"
+  },
+  {
+    "id": "G-48",
+    "category": "all_words_any_order",
+    "evaluation_type": "multi_ordered",
+    "query": "Infra India Aarohan",
+    "expected_cins": [
+      "U81513WB1996PTC161102",
+      "U63509RJ2008PTC123427"
+    ],
+    "notes": "Reordered tokens with India"
+  },
+  {
+    "id": "G-49",
+    "category": "typo_single",
+    "evaluation_type": "single",
+    "query": "Udayna Infra",
+    "expected_cins": [
+      "U64183RJ1994PLC104521"
+    ],
+    "notes": "Adjacent letter transposition in 'Udayan'"
+  },
+  {
+    "id": "G-50",
+    "category": "typo_single",
+    "evaluation_type": "single",
+    "query": "Blupeek Healthcare",
+    "expected_cins": [
+      "U26088TG2021PTC126852"
+    ],
+    "notes": "2-edit typo in 'Bluepeak'"
+  },
+  {
+    "id": "G-51",
+    "category": "typo_single",
+    "evaluation_type": "single",
+    "query": "Nilgirica Electrcals",
+    "expected_cins": [
+      "U89543RJ2020PTC122468"
+    ],
+    "notes": "Missing letter in sector 'Electricals' with exact brand"
+  },
+  {
+    "id": "G-52",
+    "category": "typo_single",
+    "evaluation_type": "single",
+    "query": "Flaconry Chemicals",
+    "expected_cins": [
+      "U14443RJ2010PLC117399"
+    ],
+    "notes": "Swapped letters in 'Falconry'"
+  },
+  {
+    "id": "G-53",
+    "category": "typo_single",
+    "evaluation_type": "single",
+    "query": "Zepyhrus Packaging",
+    "expected_cins": [
+      "U34244WB2018PTC120687"
+    ],
+    "notes": "Swapped letters in 'Zephyrus'"
+  },
+  {
+    "id": "G-54",
+    "category": "brand_fuzzy_boundary",
+    "evaluation_type": "multi_ordered",
+    "query": "manohan logistics",
+    "expected_cins": [
+      "U10578RJ2006PTC147813",
+      "U98736TG2000PTC157129",
+      "U16488TG1997PTC100685",
+      "U41667KA1994PTC104110",
+      "U10105KL2018PLC137675",
+      "U36240MH2012PTC125756",
+      "U42931RJ2008PTC175761"
+    ],
+    "notes": "1-edit typo 'manohan' (DL=1 from manthan, DL=2 from aarohan) must rank Manthan Logistics, not Aarohan"
+  },
+  {
+    "id": "G-55",
+    "category": "brand_fuzzy_boundary",
+    "evaluation_type": "multi_ordered",
+    "query": "paveriya trading",
+    "expected_cins": [
+      "U80190KA2024PTC165760",
+      "U36548UP1993PTC155348",
+      "U34950MH2019PTC101370",
+      "U66002MH2011PTC161650",
+      "U63583TN2003PTC100274",
+      "U50182KA1985PTC129592"
+    ],
+    "notes": "1-edit typo 'paveriya' (DL=1 from kaveriya, DL=2 from parvatiya) ranks Kaveriya Trading first"
+  },
+  {
+    "id": "G-56",
+    "category": "brand_fuzzy_boundary",
+    "evaluation_type": "multi_ordered",
+    "query": "Aarohan Steels",
+    "expected_cins": [
+      "U17988DL1997PTC166993",
+      "U33639UP1993PTC111097"
+    ],
+    "notes": "Exact 'Aarohan Steels' (DL=3 from 'manthan') must return only Aarohan Steels, not Manthan Steels"
+  },
+  {
+    "id": "G-57",
+    "category": "brand_fuzzy_boundary",
+    "evaluation_type": "multi_ordered",
+    "query": "Kaveriya Foods",
+    "expected_cins": [
+      "U93910KA2020PTC106165",
+      "U62755UP2012PTC104658",
+      "U86838GJ2023PLC122194"
+    ],
+    "notes": "Exact 'Kaveriya Foods' (DL=4/Jac=0.18 from Parvatiya/Sahyadriya) must return only Kaveriya Foods"
+  },
+  {
+    "id": "G-58",
+    "category": "sector_alone_guard",
+    "evaluation_type": "no_match",
+    "query": "Xyzzyx Healthcare",
+    "expected_cins": [],
+    "notes": "Unknown brand + valid sector word must return 0 strong matches (sector alone is not a strong match)"
+  },
+  {
+    "id": "G-59",
+    "category": "sector_alone_guard",
+    "evaluation_type": "no_match",
+    "query": "Aarohan Healthcare",
+    "expected_cins": [],
+    "notes": "Brand+sector combo with 0 companies must return 0 strong matches (must not strongly match arbitrary Healthcare companies)"
+  },
+  {
+    "id": "G-60",
+    "category": "no_match",
+    "evaluation_type": "no_match",
+    "query": "xyzzyqwerty",
+    "expected_cins": [],
+    "notes": "Nonsense alphabetic string"
+  },
+  {
+    "id": "G-61",
+    "category": "no_match",
+    "evaluation_type": "no_match",
+    "query": "Acme Global Solutions",
+    "expected_cins": [],
+    "notes": "Realistic-looking non-existent company name"
+  },
+  {
+    "id": "G-62",
+    "category": "no_match",
+    "evaluation_type": "no_match",
+    "query": "!!!@@@###",
+    "expected_cins": [],
+    "notes": "Symbols-only query"
+  }
+]

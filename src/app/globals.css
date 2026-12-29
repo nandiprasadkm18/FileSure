@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3efe7;
+  --border-hairline: #e2ddd3;
+  --ink-primary: #1a1d23;
+  --ink-secondary: #4a505c;
+  --accent: #17594a;
+  --accent-hover: #114237;
+  --accent-soft: #e9f3f0;
+}
+
+@keyframes slowAmbientShift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(1.5%, -1.5%, 0) scale(1.04);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-size: 17px;
+  line-height: 1.6;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+  overflow-x: clip;
+}
+
+.tabular-lining {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+}
+
+.ambient-backdrop {
+  background:
+    radial-gradient(60% 45% at 18% 12%, rgba(23, 89, 74, 0.06), transparent 70%),
+    radial-gradient(50% 45% at 84% 18%, rgba(164, 134, 84, 0.07), transparent 72%);
+  animation: slowAmbientShift 28s ease-in-out infinite;
+}
+
+.card-enter {
+  animation: cardEnter 160ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-backdrop,
+  .card-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}
