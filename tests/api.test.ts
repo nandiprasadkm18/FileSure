@@ -48,6 +48,21 @@ describe('API validation and route handlers', () => {
       index.getAllStatuses(),
     );
     expect(resBadPage.ok).toBe(false);
+
+    const resMulti = validateSearchParams(
+      new URLSearchParams({
+        q: 'Manthan',
+        state: 'Telangana,Maharashtra',
+        status: 'Active,Amalgamated',
+      }),
+      index.getAllStates(),
+      index.getAllStatuses(),
+    );
+    expect(resMulti.ok).toBe(true);
+    if (resMulti.ok) {
+      expect(resMulti.data.filters.states).toEqual(['Telangana', 'Maharashtra']);
+      expect(resMulti.data.filters.statuses).toEqual(['Active', 'Amalgamated']);
+    }
   });
 
   it('GET /api/search returns paginated results, metadata, and 400 on invalid inputs', async () => {

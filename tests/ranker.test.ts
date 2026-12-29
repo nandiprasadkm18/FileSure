@@ -79,16 +79,26 @@ describe('ranker & index unit tests', () => {
     ).toEqual(['MH2014']);
   });
 
-  it('filters by state and status and reports outsideFilterCount accurately', () => {
+  it('filters by multiple states and statuses and reports outsideFilterCount accurately', () => {
     const unfiltered = index.search('Manthan Logistics Private Limited');
     const filtered = index.search('Manthan Logistics Private Limited', {
-      state: 'Telangana',
-      status: 'Active',
+      states: ['Telangana'],
+      statuses: ['Active'],
     });
     expect(filtered.results.map((r) => r.company.company_number)).toEqual([
       'U98736TG2000PTC157129',
       'U16488TG1997PTC100685',
     ]);
     expect(filtered.outsideFilterCount).toBe(unfiltered.totalStrong - 2);
+
+    const multi = index.search('Manthan Logistics Private Limited', {
+      states: ['Telangana', 'Maharashtra'],
+      statuses: ['Active', 'Amalgamated'],
+    });
+    expect(multi.results.map((r) => r.company.company_number)).toEqual([
+      'U98736TG2000PTC157129',
+      'U16488TG1997PTC100685',
+      'U36240MH2012PTC125756',
+    ]);
   });
 });

@@ -58,7 +58,7 @@ flowchart LR
 - [src/app/api/search/route.ts](src/app/api/search/route.ts) & [src/app/api/company/[number]/route.ts](src/app/api/company/%5Bnumber%5D/route.ts) — Validated REST endpoints (200-char query cap, state/status/page checks, structured 400/404 responses).
 
 ### API Endpoints
-- `GET /api/search?q=&state=&status=&page=&pageSize=` — Searches companies with `q` capped at 200 characters, validated `state` (10 states) and `status` (`Active`, `Amalgamated`, `Strike Off`, `Under Liquidation`), pagination (`page` ≥ 1, `pageSize` 1–50, default 20), `outsideFilterCount`, `formerlyHighlights`, and `weakResults`.
+- `GET /api/search?q=&state=&status=&page=&pageSize=` — Searches companies with `q` capped at 200 characters, validated multi-select `state` (comma-separated or repeated across the 10 states) and `status` (`Active`, `Amalgamated`, `Strike Off`, `Under Liquidation`), pagination (`page` ≥ 1, `pageSize` 1–50, default 20), `outsideFilterCount`, `formerlyHighlights`, and `weakResults`.
 - `GET /api/company/[number]` — Returns the matching `CompanyRecord` (case/space-insensitive CIN lookup) plus `sameNameCompanies` so duplicate-name records can be compared directly.
 
 ### UI & Keyboard Shortcuts

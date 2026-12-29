@@ -13,11 +13,20 @@ function pickFirst(val: string | string[] | undefined): string {
   return val ?? '';
 }
 
+function appendAll(params: URLSearchParams, key: string, val: string | string[] | undefined) {
+  if (!val) return;
+  if (Array.isArray(val)) {
+    for (const item of val) {
+      if (item) params.append(key, item);
+    }
+  } else {
+    params.append(key, val);
+  }
+}
+
 export default async function HomePage({ searchParams }: HomePageProps) {
   const sp = await searchParams;
   const rawQ = pickFirst(sp.q);
-  const rawState = pickFirst(sp.state);
-  const rawStatus = pickFirst(sp.status);
 
   const index = getSearchIndex();
   const states = index.getAllStates();
@@ -25,16 +34,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   const urlParams = new URLSearchParams();
   if (rawQ) urlParams.set('q', rawQ.slice(0, 200));
-  if (rawState) urlParams.set('state', rawState);
-  if (rawStatus) urlParams.set('status', rawStatus);
+  appendAll(urlParams, 'state', sp.state);
+  appendAll(urlParams, 'status', sp.status);
 
   const validated = validateSearchParams(urlParams, states, statuses);
   let initialData = null;
   if (
     validated.ok &&
     (validated.data.q.length >= 2 ||
-      validated.data.filters.state ||
-      validated.data.filters.status)
+      (validated.data.filters.states?.length ?? 0) > 0 ||
+      (validated.data.filters.statuses?.length ?? 0) > 0)
   ) {
     initialData = index.search(
       validated.data.q,
@@ -51,8 +60,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       examples={index.getExampleQueries()}
       totalCompanies={index.getTotalCount()}
       initialQuery={rawQ}
-      initialState={validated.ok ? (validated.data.filters.state ?? '') : ''}
-      initialStatus={validated.ok ? (validated.data.filters.status ?? '') : ''}
+      initialStates={validated.ok ? (validated.data.filters.states ?? []) : []}
+      initialStatuses={validated.ok ? (validated.data.filters.statuses ?? []) : []}
       initialData={initialData}
     />
   );

@@ -20,6 +20,21 @@ export function sanitizeRawQuery(raw: string): string {
   return raw.replace(/[\r\n\t]+/g, ' ').trim();
 }
 
+export function parseMultiParam(params: URLSearchParams, key: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of params.getAll(key)) {
+    for (const part of raw.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        out.push(trimmed);
+      }
+    }
+  }
+  return out;
+}
+
 export function validateSearchParams(
   params: URLSearchParams,
   validStates: string[],
@@ -38,34 +53,30 @@ export function validateSearchParams(
     };
   }
 
-  const rawState = (params.get('state') ?? '').trim();
-  let state: string | undefined;
-  if (rawState) {
-    if (!validStates.includes(rawState)) {
+  const parsedStates = parseMultiParam(params, 'state');
+  for (const st of parsedStates) {
+    if (!validStates.includes(st)) {
       return {
         ok: false,
         status: 400,
         code: 'INVALID_STATE',
-        error: `Unknown state filter "${rawState}".`,
+        error: `Unknown state filter "${st}".`,
         details: { validStates },
       };
     }
-    state = rawState;
   }
 
-  const rawStatus = (params.get('status') ?? '').trim();
-  let status: CompanyStatus | undefined;
-  if (rawStatus) {
-    if (!validStatuses.includes(rawStatus as CompanyStatus)) {
+  const parsedStatuses = parseMultiParam(params, 'status');
+  for (const s of parsedStatuses) {
+    if (!validStatuses.includes(s as CompanyStatus)) {
       return {
         ok: false,
         status: 400,
         code: 'INVALID_STATUS',
-        error: `Unknown status filter "${rawStatus}".`,
+        error: `Unknown status filter "${s}".`,
         details: { validStatuses },
       };
     }
-    status = rawStatus as CompanyStatus;
   }
 
   const rawPage = (params.get('page') ?? '').trim();
@@ -116,7 +127,11 @@ export function validateSearchParams(
     ok: true,
     data: {
       q,
-      filters: { state, status },
+      filters: {
+        states: parsedStates.length > 0 ? parsedStates : undefined,
+        statuses:
+          parsedStatuses.length > 0 ? (parsedStatuses as CompanyStatus[]) : undefined,
+      },
       page,
       pageSize,
     },

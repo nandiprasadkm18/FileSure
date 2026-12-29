@@ -80,8 +80,8 @@ export interface SearchResult {
 }
 
 export interface SearchFilters {
-  state?: string;
-  status?: CompanyStatus;
+  states?: string[];
+  statuses?: CompanyStatus[];
 }
 
 export interface SearchResponse {

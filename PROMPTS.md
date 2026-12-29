@@ -130,3 +130,16 @@ create an readme file
 ````
 - **Outcome:** Confirmed `README.md` exists at project root and expanded it with API endpoint summaries, keyboard shortcuts, and links to `PROJECT.md`, `DECISIONS.md`, and `PROMPTS.md` (`README.md`, `PROMPTS.md`).
 - **My verdict:** 
+
+---
+
+## Entry #5
+- **Date & Time:** 2026-12-29 18:40:14 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+change it to multiple filter selection option 
+````
+- **Outcome:** _Pending..._
+- **My verdict:** 

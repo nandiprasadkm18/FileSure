@@ -2,9 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { MAX_QUERY_LENGTH, sanitizeRawQuery } from '@/lib/apiValidation';
+import { MAX_QUERY_LENGTH, parseMultiParam, sanitizeRawQuery } from '@/lib/apiValidation';
 import type { CompanyStatus, SearchResponse, SearchResult } from '@/search/types';
 import { CompanyCard } from './CompanyCard';
+import { MultiSelectFilter, type MultiSelectOption } from './MultiSelectFilter';
 
 interface SearchWorkspaceProps {
   states: string[];
@@ -12,18 +13,29 @@ interface SearchWorkspaceProps {
   examples: string[];
   totalCompanies: number;
   initialQuery: string;
-  initialState: string;
-  initialStatus: string;
+  initialStates: string[];
+  initialStatuses: CompanyStatus[];
   initialData: SearchResponse | null;
 }
 
-function buildSearchUrl(q: string, state: string, status: string): string {
+const STATUS_DOTS: Record<CompanyStatus, string> = {
+  Active: 'bg-[#176938]',
+  Amalgamated: 'bg-[#1d4ed8]',
+  'Strike Off': 'bg-[#b91c1c]',
+  'Under Liquidation': 'bg-[#b45309]',
+};
+
+function buildSearchUrl(q: string, states: string[], statuses: string[]): string {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
-  if (state) params.set('state', state);
-  if (status) params.set('status', status);
+  if (states.length > 0) params.set('state', states.join(','));
+  if (statuses.length > 0) params.set('status', statuses.join(','));
   const qs = params.toString();
   return qs ? `/?${qs}` : '/';
+}
+
+function makeFilterKey(q: string, states: string[], statuses: string[]): string {
+  return `${q}\0${states.join('|')}\0${statuses.join('|')}`;
 }
 
 export function SearchWorkspace({
@@ -32,14 +44,12 @@ export function SearchWorkspace({
   examples,
   totalCompanies,
   initialQuery,
-  initialState,
-  initialStatus,
+  initialStates,
+  initialStatuses,
   initialData,
 }: SearchWorkspaceProps) {
   const router = useRouter();
   const inputId = useId();
-  const stateSelectId = useId();
-  const statusSelectId = useId();
   const helperId = useId();
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,16 +57,16 @@ export function SearchWorkspace({
   const requestSeqRef = useRef(0);
   const isFirstRenderRef = useRef(true);
   const lastDispatchedKeyRef = useRef<string | null>(
-    initialQuery || initialState || initialStatus
-      ? `${initialQuery}\0${initialState}\0${initialStatus}`
+    initialQuery || initialStates.length > 0 || initialStatuses.length > 0
+      ? makeFilterKey(initialQuery, initialStates, initialStatuses)
       : null,
   );
 
   const [rawInput, setRawInput] = useState(initialQuery);
-  const [stateFilter, setStateFilter] = useState(initialState);
-  const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [selectedStates, setSelectedStates] = useState<string[]>(initialStates);
+  const [selectedStatuses, setSelectedStatuses] = useState<CompanyStatus[]>(initialStatuses);
   const [filtersOpenMobile, setFiltersOpenMobile] = useState(
-    Boolean(initialState || initialStatus),
+    initialStates.length > 0 || initialStatuses.length > 0,
   );
 
   const [data, setData] = useState<SearchResponse | null>(initialData);
@@ -73,12 +83,26 @@ export function SearchWorkspace({
   );
   const isOneChar = effectiveQuery.length === 1;
 
-  const hasActiveFilters = Boolean(stateFilter || statusFilter);
-  const activeFilterCount = (stateFilter ? 1 : 0) + (statusFilter ? 1 : 0);
+  const activeFilterCount = selectedStates.length + selectedStatuses.length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const currentReturnHref = useMemo(
-    () => buildSearchUrl(effectiveQuery, stateFilter, statusFilter),
-    [effectiveQuery, stateFilter, statusFilter],
+    () => buildSearchUrl(effectiveQuery, selectedStates, selectedStatuses),
+    [effectiveQuery, selectedStates, selectedStatuses],
+  );
+
+  const stateOptions = useMemo<MultiSelectOption[]>(
+    () => states.map((value) => ({ value })),
+    [states],
+  );
+
+  const statusOptions = useMemo<MultiSelectOption[]>(
+    () =>
+      statuses.map((value) => ({
+        value,
+        dotClass: STATUS_DOTS[value],
+      })),
+    [statuses],
   );
 
   const allNavigableResults = useMemo<SearchResult[]>(() => {
@@ -89,13 +113,13 @@ export function SearchWorkspace({
   const executeSearch = useCallback(
     async (
       q: string,
-      st: string,
-      stat: string,
+      st: string[],
+      stat: CompanyStatus[],
       pageNum: number,
       append: boolean,
     ) => {
-      lastDispatchedKeyRef.current = `${q}\0${st}\0${stat}`;
-      if (!q && !st && !stat) {
+      lastDispatchedKeyRef.current = makeFilterKey(q, st, stat);
+      if (!q && st.length === 0 && stat.length === 0) {
         abortRef.current?.abort();
         setIsLoading(false);
         setIsLoadingMore(false);
@@ -105,7 +129,7 @@ export function SearchWorkspace({
         return;
       }
 
-      if (q.length === 1 && !st && !stat) {
+      if (q.length === 1 && st.length === 0 && stat.length === 0) {
         abortRef.current?.abort();
         setIsLoading(false);
         setIsLoadingMore(false);
@@ -130,8 +154,8 @@ export function SearchWorkspace({
       try {
         const params = new URLSearchParams();
         if (q) params.set('q', q);
-        if (st) params.set('state', st);
-        if (stat) params.set('status', stat);
+        if (st.length > 0) params.set('state', st.join(','));
+        if (stat.length > 0) params.set('status', stat.join(','));
         params.set('page', String(pageNum));
 
         const res = await fetch(`/api/search?${params.toString()}`, {
@@ -182,26 +206,29 @@ export function SearchWorkspace({
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
-      // On browser Back navigation, Next.js Router Cache may pass stale props even though
-      // window.location.search already holds the updated query/filter params from replaceState.
       const sp = new URLSearchParams(window.location.search);
       const urlQ = sp.get('q') ?? '';
-      const urlState = sp.get('state') ?? '';
-      const urlStatus = sp.get('status') ?? '';
-      if (urlQ !== initialQuery || urlState !== initialState || urlStatus !== initialStatus) {
+      const urlStates = parseMultiParam(sp, 'state').filter((s) => states.includes(s));
+      const urlStatuses = parseMultiParam(sp, 'status').filter((s): s is CompanyStatus =>
+        statuses.includes(s as CompanyStatus),
+      );
+      if (
+        makeFilterKey(urlQ, urlStates, urlStatuses) !==
+        makeFilterKey(initialQuery, initialStates, initialStatuses)
+      ) {
         setRawInput(urlQ);
-        setStateFilter(urlState);
-        setStatusFilter(urlStatus);
-        if (urlState || urlStatus) setFiltersOpenMobile(true);
-        void executeSearch(urlQ, urlState, urlStatus, 1, false);
+        setSelectedStates(urlStates);
+        setSelectedStatuses(urlStatuses);
+        if (urlStates.length > 0 || urlStatuses.length > 0) setFiltersOpenMobile(true);
+        void executeSearch(urlQ, urlStates, urlStatuses, 1, false);
       }
       return;
     }
 
-    const nextUrl = buildSearchUrl(effectiveQuery, stateFilter, statusFilter);
+    const nextUrl = buildSearchUrl(effectiveQuery, selectedStates, selectedStatuses);
     window.history.replaceState(null, '', nextUrl);
 
-    const key = `${effectiveQuery}\0${stateFilter}\0${statusFilter}`;
+    const key = makeFilterKey(effectiveQuery, selectedStates, selectedStatuses);
     if (lastDispatchedKeyRef.current === key) {
       return;
     }
@@ -216,37 +243,41 @@ export function SearchWorkspace({
     }
 
     const timer = window.setTimeout(() => {
-      void executeSearch(effectiveQuery, stateFilter, statusFilter, 1, false);
+      void executeSearch(effectiveQuery, selectedStates, selectedStatuses, 1, false);
     }, 200);
 
     return () => window.clearTimeout(timer);
   }, [
     effectiveQuery,
-    stateFilter,
-    statusFilter,
+    selectedStates,
+    selectedStatuses,
     isOneChar,
     hasActiveFilters,
     executeSearch,
     initialQuery,
-    initialState,
-    initialStatus,
+    initialStates,
+    initialStatuses,
+    states,
+    statuses,
   ]);
 
-  // Support browser back/forward on searchParams if user navigated with pushState
+  // Support browser back/forward on searchParams
   useEffect(() => {
     const onPopState = () => {
       const sp = new URLSearchParams(window.location.search);
       const q = sp.get('q') ?? '';
-      const st = sp.get('state') ?? '';
-      const stat = sp.get('status') ?? '';
+      const st = parseMultiParam(sp, 'state').filter((s) => states.includes(s));
+      const stat = parseMultiParam(sp, 'status').filter((s): s is CompanyStatus =>
+        statuses.includes(s as CompanyStatus),
+      );
       setRawInput(q);
-      setStateFilter(st);
-      setStatusFilter(stat);
+      setSelectedStates(st);
+      setSelectedStatuses(stat);
       void executeSearch(q, st, stat, 1, false);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [executeSearch]);
+  }, [executeSearch, states, statuses]);
 
   // Global "/" shortcut to focus search
   useEffect(() => {
@@ -264,10 +295,10 @@ export function SearchWorkspace({
   }, []);
 
   const handleClearAll = useCallback(() => {
-    lastDispatchedKeyRef.current = '\0\0';
+    lastDispatchedKeyRef.current = makeFilterKey('', [], []);
     setRawInput('');
-    setStateFilter('');
-    setStatusFilter('');
+    setSelectedStates([]);
+    setSelectedStatuses([]);
     setErrorMsg(null);
     setData(null);
     setSelectedIndex(-1);
@@ -276,8 +307,8 @@ export function SearchWorkspace({
   }, []);
 
   const handleClearFilters = useCallback(() => {
-    setStateFilter('');
-    setStatusFilter('');
+    setSelectedStates([]);
+    setSelectedStatuses([]);
     setSelectedIndex(-1);
   }, []);
 
@@ -285,12 +316,12 @@ export function SearchWorkspace({
     (example: string) => {
       setRawInput(example);
       setSelectedIndex(-1);
-      const nextUrl = buildSearchUrl(example, stateFilter, statusFilter);
+      const nextUrl = buildSearchUrl(example, selectedStates, selectedStatuses);
       window.history.pushState(null, '', nextUrl);
-      void executeSearch(example, stateFilter, statusFilter, 1, false);
+      void executeSearch(example, selectedStates, selectedStatuses, 1, false);
       inputRef.current?.focus();
     },
-    [stateFilter, statusFilter, executeSearch],
+    [selectedStates, selectedStatuses, executeSearch],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -329,7 +360,7 @@ export function SearchWorkspace({
         );
       } else if (!isOneChar) {
         e.preventDefault();
-        void executeSearch(effectiveQuery, stateFilter, statusFilter, 1, false);
+        void executeSearch(effectiveQuery, selectedStates, selectedStatuses, 1, false);
       }
     }
   };
@@ -452,7 +483,7 @@ export function SearchWorkspace({
           ))}
         </div>
 
-        {/* State & Status filters */}
+        {/* Multi-select State & Status filters */}
         <div className="mt-4">
           <div className="flex items-center justify-between sm:hidden">
             <button
@@ -480,55 +511,27 @@ export function SearchWorkspace({
               filtersOpenMobile ? 'mt-3 grid' : 'hidden'
             } grid-cols-1 gap-3 sm:mt-0 sm:grid sm:grid-cols-[1fr_1fr_auto] sm:items-end`}
           >
-            <div>
-              <label
-                htmlFor={stateSelectId}
-                className="mb-1 block text-[14px] font-medium text-[#4a505c]"
-              >
-                State
-              </label>
-              <select
-                id={stateSelectId}
-                value={stateFilter}
-                onChange={(e) => {
-                  setStateFilter(e.target.value);
-                  setSelectedIndex(-1);
-                }}
-                className="min-h-[44px] w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-[16px] text-[#1a1d23] focus:border-[#17594a] focus:outline-none focus:ring-2 focus:ring-[#17594a]/20"
-              >
-                <option value="">All states ({states.length})</option>
-                {states.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <MultiSelectFilter
+              label="State"
+              allLabel={`All states (${states.length})`}
+              options={stateOptions}
+              selected={selectedStates}
+              onChange={(next) => {
+                setSelectedStates(next);
+                setSelectedIndex(-1);
+              }}
+            />
 
-            <div>
-              <label
-                htmlFor={statusSelectId}
-                className="mb-1 block text-[14px] font-medium text-[#4a505c]"
-              >
-                Status
-              </label>
-              <select
-                id={statusSelectId}
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setSelectedIndex(-1);
-                }}
-                className="min-h-[44px] w-full rounded-lg border border-[#d6cfc2] bg-white px-3 py-2 text-[16px] text-[#1a1d23] focus:border-[#17594a] focus:outline-none focus:ring-2 focus:ring-[#17594a]/20"
-              >
-                <option value="">All statuses</option>
-                {statuses.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <MultiSelectFilter
+              label="Status"
+              allLabel="All statuses"
+              options={statusOptions}
+              selected={selectedStatuses}
+              onChange={(next) => {
+                setSelectedStatuses(next as CompanyStatus[]);
+                setSelectedIndex(-1);
+              }}
+            />
 
             <div className="hidden sm:block">
               {hasActiveFilters && (
@@ -542,6 +545,40 @@ export function SearchWorkspace({
               )}
             </div>
           </div>
+
+          {/* Active multi-filter removable chips */}
+          {hasActiveFilters && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {selectedStates.map((st) => (
+                <button
+                  key={`chip-state-${st}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedStates((prev) => prev.filter((item) => item !== st))
+                  }
+                  aria-label={`Remove state filter ${st}`}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#a9cfc4] bg-[#e9f3f0] px-3 py-1 text-[14px] font-medium text-[#114237] hover:bg-[#d8ebe5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
+                >
+                  <span>State: {st}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              {selectedStatuses.map((s) => (
+                <button
+                  key={`chip-status-${s}`}
+                  type="button"
+                  onClick={() =>
+                    setSelectedStatuses((prev) => prev.filter((item) => item !== s))
+                  }
+                  aria-label={`Remove status filter ${s}`}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#a9cfc4] bg-[#e9f3f0] px-3 py-1 text-[14px] font-medium text-[#114237] hover:bg-[#d8ebe5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
+                >
+                  <span>Status: {s}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -619,7 +656,9 @@ export function SearchWorkspace({
             <p className="mt-1 text-[16px]">{errorMsg}</p>
             <button
               type="button"
-              onClick={() => void executeSearch(effectiveQuery, stateFilter, statusFilter, 1, false)}
+              onClick={() =>
+                void executeSearch(effectiveQuery, selectedStates, selectedStatuses, 1, false)
+              }
               className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-[#7f1d1d] px-4 py-2 text-[16px] font-medium text-white hover:bg-[#5f1414] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7f1d1d]"
             >
               Retry
@@ -682,7 +721,7 @@ export function SearchWorkspace({
                     <li>Use fewer words—for example, just the primary brand name</li>
                     <li>Check spelling or search by a former company name</li>
                     <li>Enter a full 21-character CIN or a 6+ character fragment</li>
-                    {hasActiveFilters && <li>Clear your state or status filter</li>}
+                    {hasActiveFilters && <li>Clear your state or status filters</li>}
                   </ul>
                 </div>
               </div>
@@ -758,8 +797,8 @@ export function SearchWorkspace({
                       onClick={() =>
                         void executeSearch(
                           effectiveQuery,
-                          stateFilter,
-                          statusFilter,
+                          selectedStates,
+                          selectedStatuses,
                           data.page + 1,
                           true,
                         )

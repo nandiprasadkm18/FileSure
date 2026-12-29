@@ -92,3 +92,9 @@ This log records key architectural, ranking, and product decisions made for File
 - **Alternatives:** Rely on `next/font/google` network fetch during `next build`.
 - **Reason:** `next/font/google` failed transiently with `TypeError: Cannot read properties of null` during clean builds and fails in offline environments. Self-hosting keeps EB Garamond deterministic offline, eliminates external font requests, and improves reliability.
 - **What changed:** Installed `@fontsource/eb-garamond` and updated `src/app/layout.tsx`.
+
+## D-15: Multi-select State and Status filters
+- **Decision:** Replace single-value `<select>` dropdowns with accessible custom `role="listbox"` (`aria-multiselectable="true"`) multi-select controls (`MultiSelectFilter.tsx`) and removable filter chips, backed by comma-separated/repeated `state` and `status` query parameters.
+- **Alternatives:** Native `<select multiple>` (poor UX on desktop and mobile) or keeping single-value `<select>`.
+- **Reason:** CAs and lawyers frequently screen across multiple statuses (e.g., `Strike Off` + `Under Liquidation`, or `Active` + `Amalgamated`) or multiple states simultaneously; custom checkbox dropdowns preserve ≥44px touch targets and editorial styling.
+- **What changed:** Updated `SearchFilters` in `types.ts`, `ranker.ts`, `index.ts`, `apiValidation.ts`, `page.tsx`, `MultiSelectFilter.tsx`, `SearchWorkspace.tsx`, and tests.

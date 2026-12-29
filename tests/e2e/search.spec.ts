@@ -67,7 +67,7 @@ test.describe('FileSure Company Search E2E', () => {
     await expect(page.locator('article').getByText('U63241UP2023PTC100000')).toBeVisible();
   });
 
-  test('filters narrow results, report outside matches, and clear cleanly', async ({
+  test('multi-select filters narrow results, show chips, report outside matches, and clear cleanly', async ({
     page,
     isMobile,
   }) => {
@@ -79,7 +79,25 @@ test.describe('FileSure Company Search E2E', () => {
       await page.getByRole('button', { name: /Filters/ }).click();
     }
 
-    await page.getByLabel('State').selectOption('Delhi');
+    // Select multiple statuses: Active + Amalgamated
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    const statusBox = page.getByRole('listbox', { name: 'Status' });
+    await statusBox.getByRole('option', { name: 'Active' }).click();
+    await statusBox.getByRole('option', { name: 'Amalgamated' }).click();
+    await page.keyboard.press('Escape');
+
+    await expect(page.getByRole('button', { name: 'Remove status filter Active' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove status filter Amalgamated' })).toBeVisible();
+    await expect(page.getByText('Showing 7 of 7 companies')).toBeVisible();
+
+    // Remove Active chip -> only Amalgamated remains (3 of 3 filtered, 4 outside)
+    await page.getByRole('button', { name: 'Remove status filter Active' }).click();
+    await expect(page.getByText(/Showing 3 of 3 companies/)).toBeVisible();
+
+    // Narrow with State = Delhi -> 0 inside filters, 7 outside filters
+    await page.getByRole('button', { name: /^State:/ }).click();
+    await page.getByRole('listbox', { name: 'State' }).getByRole('option', { name: 'Delhi' }).click();
+    await page.keyboard.press('Escape');
     await expect(page.getByText(/7 matches outside these filters/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Clear filters' }).first().click();

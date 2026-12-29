@@ -59,7 +59,7 @@ export class InMemorySearchIndex implements SearchIndex {
 
     if (!parsed.trimmed) {
       // Browse mode when filters are applied without text query
-      if (filters?.state || filters?.status) {
+      if ((filters?.states?.length ?? 0) > 0 || (filters?.statuses?.length ?? 0) > 0) {
         const filtered = this.records
           .filter((r) => matchesFilters(r, filters))
           .sort(compareCompanyTieBreak)
@@ -110,7 +110,9 @@ export class InMemorySearchIndex implements SearchIndex {
 
     const { strong, weak } = rankCompanies(parsed, this.indexed, this.duplicateCountMap);
 
-    const hasActiveFilter = Boolean(filters?.state || filters?.status);
+    const hasActiveFilter = Boolean(
+      (filters?.states?.length ?? 0) > 0 || (filters?.statuses?.length ?? 0) > 0,
+    );
     const filteredStrong = hasActiveFilter
       ? strong.filter((r) => matchesFilters(r.company, filters))
       : strong;

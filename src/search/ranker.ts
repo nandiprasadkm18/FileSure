@@ -423,8 +423,16 @@ function toSearchResult(
 
 export function matchesFilters(record: CompanyRecord, filters?: SearchFilters): boolean {
   if (!filters) return true;
-  if (filters.state && record.state !== filters.state) return false;
-  if (filters.status && record.status !== filters.status) return false;
+  if (filters.states && filters.states.length > 0 && !filters.states.includes(record.state)) {
+    return false;
+  }
+  if (
+    filters.statuses &&
+    filters.statuses.length > 0 &&
+    !filters.statuses.includes(record.status)
+  ) {
+    return false;
+  }
   return true;
 }
 
