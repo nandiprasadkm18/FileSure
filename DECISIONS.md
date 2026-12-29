@@ -80,3 +80,15 @@ This log records key architectural, ranking, and product decisions made for File
 - **Alternatives:** Parse CSV per request or couple React components directly to CSV parsing.
 - **Reason:** Keeps CSV parsing and indexing once-per-cold-start (~sub-millisecond query latency on 600 rows) while ensuring the storage/search backend can be swapped to Postgres `pg_trgm` or Meilisearch/Typesense without touching API or UI code.
 - **What changed:** Added `src/lib/searchService.ts`, `src/lib/apiValidation.ts`, `/api/search`, and `/api/company/[number]`.
+
+## D-13: URL sync, browser Back restoration, and SSR-safe detail routing
+- **Decision:** Sync search query and filters into URL query parameters (`/?q=...&state=...&status=...`) via `window.history.replaceState` while typing, use dedicated `/company/[number]?returnTo=...` routes backed by `GET /api/company/[number]`, and reconcile `window.location.search` on mount so browser Back restores state even when Next.js Router Cache serves a prior RSC payload.
+- **Alternatives:** Full `router.push` on every keystroke (pollutes browser history), or client-only modal state without a `/company/[number]` URL (hurts link sharing and Back button).
+- **Reason:** Playwright E2E initially caught a Next.js Router Cache mismatch on `page.goBack()` after `replaceState`; reconciling `window.location.search` on mount fixed Back/Forward navigation cleanly without extra server fetches while typing.
+- **What changed:** Updated `SearchWorkspace.tsx` mount effect, added `src/app/company/[number]/page.tsx`, and added `src/app/icon.svg`.
+
+## D-14: Self-hosted `@fontsource/eb-garamond` over `next/font/google`
+- **Decision:** Bundle `EB Garamond` weights 400–700 locally via `@fontsource/eb-garamond` rather than fetching from `fonts.googleapis.com` at build time with `next/font/google`.
+- **Alternatives:** Rely on `next/font/google` network fetch during `next build`.
+- **Reason:** `next/font/google` failed transiently with `TypeError: Cannot read properties of null` during clean builds and fails in offline environments. Self-hosting keeps EB Garamond deterministic offline, eliminates external font requests, and improves reliability.
+- **What changed:** Installed `@fontsource/eb-garamond` and updated `src/app/layout.tsx`.

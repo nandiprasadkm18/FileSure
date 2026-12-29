@@ -1,13 +1,9 @@
+import '@fontsource/eb-garamond/400.css';
+import '@fontsource/eb-garamond/500.css';
+import '@fontsource/eb-garamond/600.css';
+import '@fontsource/eb-garamond/700.css';
 import type { Metadata } from 'next';
-import { EB_Garamond } from 'next/font/google';
 import './globals.css';
-
-const ebGaramond = EB_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  display: 'swap',
-  variable: '--font-garamond',
-});
 
 export const metadata: Metadata = {
   title: 'FileSure Company Search — Registry Lookup',
@@ -21,10 +17,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={ebGaramond.variable}>
+    <html lang="en">
       <body
         className="min-h-screen antialiased selection:bg-[#e9f3f0] selection:text-[#114237]"
-        style={{ fontFamily: 'var(--font-garamond), Georgia, "Times New Roman", serif' }}
+        style={{ fontFamily: '"EB Garamond", Georgia, "Times New Roman", serif' }}
       >
         <div
           aria-hidden="true"

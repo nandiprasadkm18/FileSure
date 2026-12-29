@@ -54,6 +54,11 @@ body {
   font-feature-settings: "lnum" 1, "tnum" 1;
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .ambient-backdrop {
   background:
     radial-gradient(60% 45% at 18% 12%, rgba(23, 89, 74, 0.06), transparent 70%),

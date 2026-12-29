@@ -69,16 +69,16 @@ People rarely type a company's registered name exactly. Queries frequently conta
 | **Total** | **100** |
 
 ## 9. Acceptance Checklist
-- [ ] Dataset loads strictly from `data/companies.csv` without modifying, inventing, or dropping any of the 600 records.
-- [ ] Searching by exact, partial (≥6 chars), or case/space-variant `company_number` returns matching companies; 1-char errors on full CINs show `"Close number"`.
-- [ ] Searching by exact or normalised current `name` (`Pvt Ltd` = `Private Limited`, `(India)` = `India`, joined/split brand words) respects `Private`/`Limited` and `India` intent when specified and shows all variants when omitted.
-- [ ] Duplicate-name queries return all matching companies, show how many share the name, and order them `Active` → newest `incorporated` → `company_number`.
-- [ ] Searching by `old_name` surfaces renamed companies on page 1 below current-name hits, clearly badged `"Formerly: X"`.
-- [ ] Sector-word-only hits do not appear as strong matches for `brand + sector` queries; brand-word fuzzy matching avoids cross-matching distinct brands.
-- [ ] Disambiguation metadata (`company_number`, Private/Public, `state`, `status`, `incorporated`, `paid_up_capital_inr`, `old_name`) clearly separates duplicate/lookalike records.
-- [ ] Filtering by `state` and `status` narrows results accurately, indicates hidden matches outside filters, and supports clearing filters.
-- [ ] No-match, empty, 1-char, symbol-only, and >200-char inputs are handled gracefully with clear feedback.
-- [ ] Interface works cleanly on 360px phone and desktop viewports with accessible keyboard navigation, contrast, and screen-reader announcements.
+- [x] Dataset loads strictly from `data/companies.csv` without modifying, inventing, or dropping any of the 600 records.
+- [x] Searching by exact, partial (≥6 chars), or case/space-variant `company_number` returns matching companies; 1-char errors on full CINs show `"Close number"`.
+- [x] Searching by exact or normalised current `name` (`Pvt Ltd` = `Private Limited`, `(India)` = `India`, joined/split brand words) respects `Private`/`Limited` and `India` intent when specified and shows all variants when omitted.
+- [x] Duplicate-name queries return all matching companies, show how many share the name, and order them `Active` → newest `incorporated` → `company_number`.
+- [x] Searching by `old_name` surfaces renamed companies on page 1 below current-name hits, clearly badged `"Formerly: X"`.
+- [x] Sector-word-only hits do not appear as strong matches for `brand + sector` queries; brand-word fuzzy matching avoids cross-matching distinct brands.
+- [x] Disambiguation metadata (`company_number`, Private/Public, `state`, `status`, `incorporated`, `paid_up_capital_inr`, `old_name`) clearly separates duplicate/lookalike records.
+- [x] Filtering by `state` and `status` narrows results accurately, indicates hidden matches outside filters, and supports clearing filters.
+- [x] No-match, empty, 1-char, symbol-only, and >200-char inputs are handled gracefully with clear feedback.
+- [x] Interface works cleanly on 360px phone and desktop viewports with accessible keyboard navigation, contrast, and screen-reader announcements.
 
 ## 10. Future Work (Explicitly Out of Scope for Current Dataset)
 - **Initials normalisation** (`"A.B.C."` = `"ABC"`): dropped for Phase 1 because zero companies in `data/companies.csv` contain initials.

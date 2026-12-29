@@ -46,6 +46,11 @@ export function SearchWorkspace({
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
   const isFirstRenderRef = useRef(true);
+  const lastDispatchedKeyRef = useRef<string | null>(
+    initialQuery || initialState || initialStatus
+      ? `${initialQuery}\0${initialState}\0${initialStatus}`
+      : null,
+  );
 
   const [rawInput, setRawInput] = useState(initialQuery);
   const [stateFilter, setStateFilter] = useState(initialState);
@@ -89,6 +94,7 @@ export function SearchWorkspace({
       pageNum: number,
       append: boolean,
     ) => {
+      lastDispatchedKeyRef.current = `${q}\0${st}\0${stat}`;
       if (!q && !st && !stat) {
         abortRef.current?.abort();
         setIsLoading(false);
@@ -195,6 +201,11 @@ export function SearchWorkspace({
     const nextUrl = buildSearchUrl(effectiveQuery, stateFilter, statusFilter);
     window.history.replaceState(null, '', nextUrl);
 
+    const key = `${effectiveQuery}\0${stateFilter}\0${statusFilter}`;
+    if (lastDispatchedKeyRef.current === key) {
+      return;
+    }
+
     if (isOneChar && !hasActiveFilters) {
       abortRef.current?.abort();
       setIsLoading(false);
@@ -253,6 +264,7 @@ export function SearchWorkspace({
   }, []);
 
   const handleClearAll = useCallback(() => {
+    lastDispatchedKeyRef.current = '\0\0';
     setRawInput('');
     setStateFilter('');
     setStatusFilter('');

@@ -115,5 +115,18 @@ reproduced.
 ````text
 continue with building the applaiction make sure you follow the proejct goal and requriments 
 ````
-- **Outcome:** _Pending..._
+- **Outcome:** Built the full FileSure Company Search app (Phase 1 ranker/index/highlights + 62-query golden set, Phase 2 Next.js API routes, Phase 3/4 editorial EB Garamond UI & all edge states, Phase 5 Vitest/Playwright/Lighthouse verification, `README.md`, updated `PROJECT.md` and `DECISIONS.md`).
+- **My verdict:** 
+
+---
+
+## Entry #4
+- **Date & Time:** 2026-12-29 17:16:51 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+create an readme file 
+````
+- **Outcome:** Confirmed `README.md` exists at project root and expanded it with API endpoint summaries, keyboard shortcuts, and links to `PROJECT.md`, `DECISIONS.md`, and `PROMPTS.md` (`README.md`, `PROMPTS.md`).
 - **My verdict:** 
