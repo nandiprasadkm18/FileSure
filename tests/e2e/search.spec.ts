@@ -11,8 +11,12 @@ test.describe('FileSure Company Search E2E', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Company Search' })).toBeVisible();
     await expect(page.getByPlaceholder('Company name, former name or number')).toBeVisible();
+    await expect(page.getByText(/Spelling mistakes are fine/)).toHaveCount(0);
     await expect(
-      page.getByText('Spelling mistakes are fine. For a company number, enter at least 6 characters.'),
+      page.getByText('Search by current name, former name, or company number (CIN).'),
+    ).toBeVisible();
+    await expect(
+      page.getByText('For a company number, enter at least 6 characters.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: /Name: Manthan Logistics Private Limited/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Former name: Everline Foods Pvt Ltd/ })).toBeVisible();
@@ -356,5 +360,45 @@ test.describe('FileSure Company Search E2E', () => {
     await backBtn.click();
     await expect.poll(async () => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
     await expect(page.getByRole('button', { name: 'Back to top' })).toHaveCount(0);
+  });
+
+  test('state filter lists all 36 Indian states and UTs and shows No company found under state when empty', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.goto('/');
+    if (isMobile) {
+      await page.getByRole('button', { name: /^Filters/ }).click();
+    }
+
+    await page.getByRole('button', { name: /^State:/ }).click();
+    const stateBox = page.getByRole('listbox', { name: 'State' });
+    // 1 "All states" option + 36 States & Union Territories = 37 options
+    await expect(stateBox.getByRole('option')).toHaveCount(37);
+    await expect(stateBox.getByRole('option', { name: 'Ladakh' })).toBeVisible();
+    await expect(stateBox.getByRole('option', { name: 'Puducherry' })).toBeVisible();
+
+    // User can search inside the State dropdown
+    const stateSearch = page.getByRole('textbox', { name: 'Search state' });
+    await expect(stateSearch).toBeVisible();
+    await stateSearch.fill('nonexistent');
+    await expect(page.getByText('No matching state found.')).toBeVisible();
+
+    await stateSearch.fill('goa');
+    await expect(stateBox.getByRole('option')).toHaveCount(1);
+    await expect(stateBox.getByRole('option', { name: 'Goa' })).toBeVisible();
+
+    // Browse under Goa alone (0 companies in dataset)
+    await stateBox.getByRole('option', { name: 'Goa' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'No company found under Goa' })).toBeVisible();
+
+    // Search under Goa also clearly states no company found under Goa + outside matches
+    await searchInput(page).fill('Manthan');
+    await expect(page.getByText(/33 matches outside these filters/)).toBeVisible();
+    await expect(page.getByText(/No company found under Goa for “Manthan”/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear filters' }).first().click();
+    await expect(page.getByText('Showing 20 of 33 companies')).toBeVisible();
   });
 });

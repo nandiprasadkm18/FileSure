@@ -12,6 +12,49 @@ import type {
 
 export const DEFAULT_PAGE_SIZE = 20;
 
+/**
+ * All 28 States and 8 Union Territories of India (36 total).
+ * Uses "Delhi" to match the spelling recorded in data/companies.csv.
+ */
+export const INDIAN_STATES_AND_UTS: readonly string[] = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
+
 export class InMemorySearchIndex implements SearchIndex {
   private readonly records: CompanyRecord[];
   private readonly indexed: IndexedCompany[];
@@ -24,7 +67,7 @@ export class InMemorySearchIndex implements SearchIndex {
     this.records = [...records];
     this.byCin = new Map();
     this.duplicateCountMap = new Map();
-    const stateSet = new Set<string>();
+    const stateSet = new Set<string>(INDIAN_STATES_AND_UTS);
     const statusSet = new Set<CompanyStatus>();
 
     for (const r of this.records) {

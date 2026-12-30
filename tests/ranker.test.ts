@@ -9,9 +9,25 @@ describe('ranker & index unit tests', () => {
     index = new InMemorySearchIndex(loadCompaniesFromCsv());
   });
 
-  it('loads all 600 companies without modification and derives entity_form', () => {
+  it('loads all 600 companies without modification and exposes all 36 Indian states and union territories', () => {
     expect(index.getTotalCount()).toBe(600);
-    expect(index.getAllStates()).toHaveLength(10);
+    const states = index.getAllStates();
+    expect(states).toHaveLength(36);
+    expect(states).toEqual(
+      expect.arrayContaining([
+        'Andaman and Nicobar Islands',
+        'Bihar',
+        'Chandigarh',
+        'Dadra and Nagar Haveli and Daman and Diu',
+        'Delhi',
+        'Goa',
+        'Ladakh',
+        'Lakshadweep',
+        'Maharashtra',
+        'Puducherry',
+        'West Bengal',
+      ]),
+    );
     expect(index.getAllStatuses()).toEqual([
       'Active',
       'Amalgamated',

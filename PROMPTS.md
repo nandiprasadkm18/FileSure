@@ -360,3 +360,43 @@ even the filter user applied should be visible when user scrolls down
 ````
 - **Outcome:** Moved the applied filter chips (`State: ... ×`, `Status: ... ×`, `Clear filters`) directly inside the sticky top header below the search input (removing duplicate lower/mobile chip rows and avoiding any scroll-triggered layout jump), and updated Playwright desktop/mobile scroll tests (`src/components/SearchWorkspace.tsx`, `tests/e2e/search.spec.ts`); verified `typecheck`, `lint`, `vitest` (22/22), `next build`, `playwright` (22/22), and 1440×900 / 360×780 scrolled screenshots.
 - **My verdict:** 
+
+---
+
+## Entry #17
+- **Date & Time:** 2026-12-30 14:56:24 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+add all the states and union territories of india in the filter section for state 
+if  no company is found under that state during the search then is should show no company found under that state 
+````
+- **Outcome:** Added all 28 Indian states and 8 union territories (36 total, `INDIAN_STATES_AND_UTS`) to `src/search/index.ts` for UI listing and `/api/search` validation, and updated `src/components/SearchWorkspace.tsx` (both visual empty states and screen-reader announcements) to clearly report `"No company found under {state}"` when no companies match a selected state; added unit, API, and Playwright E2E tests (`tests/ranker.test.ts`, `tests/api.test.ts`, `tests/e2e/search.spec.ts`) and verified `typecheck`, `lint`, `vitest` (22/22), `next build`, and `playwright` (24/24).
+- **My verdict:** 
+
+---
+
+## Entry #18
+- **Date & Time:** 2026-12-30 15:01:20 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+add the search feature for the state so user can search the state 
+````
+- **Outcome:** Added searchable filtering inside `MultiSelectFilter` (`searchable` + `searchPlaceholder` props, sticky search input with `min-h-[44px]` and `Clear` button, live case-insensitive state/UT matching, empty-state notice, desktop auto-focus, and reset on close) and enabled it on the `State` filter in `SearchWorkspace.tsx`, plus Playwright E2E coverage (`tests/e2e/search.spec.ts`); verified `typecheck`, `lint`, `vitest` (22/22), `next build`, `playwright` (24/24), and `state-search-1440.png`.
+- **My verdict:** 
+
+---
+
+## Entry #19
+- **Date & Time:** 2026-12-30 15:44:54 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+Spelling mistakes are fine. For a company number, enter at least 6 characters remove this and keep "For a company number, enter at least 6 characters " under " Search by current name, former name, or company number (CIN)."
+````
+- **Outcome:** Removed the bottom empty-state helper block (`"Spelling mistakes are fine. For a company number, enter at least 6 characters."`) and placed `"For a company number, enter at least 6 characters."` directly beneath `"Search by current name, former name, or company number (CIN)."` in `src/components/SearchWorkspace.tsx`, updated `tests/e2e/search.spec.ts`, and verified `typecheck`, `lint`, `vitest` (22/22), `next build`, and `playwright` (24/24).
+- **My verdict:** 

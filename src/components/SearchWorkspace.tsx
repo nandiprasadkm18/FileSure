@@ -91,6 +91,8 @@ export function SearchWorkspace({
   const activeFilterCount = selectedStates.length + selectedStatuses.length;
   const hasActiveFilters = activeFilterCount > 0;
   const hasActiveSession = Boolean(sanitizedInput.length > 0 || hasActiveFilters);
+  const selectedStatesLabel = selectedStates.join(', ');
+  const selectedStatusesLabel = selectedStatuses.join(', ');
 
   const currentReturnHref = useMemo(
     () => buildSearchUrl(effectiveQuery, selectedStates, selectedStatuses),
@@ -198,13 +200,13 @@ export function SearchWorkspace({
           setData((prev) =>
             prev
               ? {
-                  ...nextResp,
-                  results: [...prev.results, ...nextResp.results],
-                  weakResults: prev.weakResults,
-                  formerlyHighlights: prev.formerlyHighlights,
-                  brandFallbackName: prev.brandFallbackName,
-                  brandFallbackResults: prev.brandFallbackResults,
-                }
+                ...nextResp,
+                results: [...prev.results, ...nextResp.results],
+                weakResults: prev.weakResults,
+                formerlyHighlights: prev.formerlyHighlights,
+                brandFallbackName: prev.brandFallbackName,
+                brandFallbackResults: prev.brandFallbackResults,
+              }
               : nextResp,
           );
         } else {
@@ -439,21 +441,25 @@ export function SearchWorkspace({
     if (!data) return '';
     if (data.totalStrong === 0 && data.totalWeak === 0) {
       if (data.outsideFilterCount > 0) {
+        if (selectedStatesLabel) {
+          return `No company found under ${selectedStatesLabel}. ${data.outsideFilterCount} matches exist outside these filters.`;
+        }
         return `No matches in current filters. ${data.outsideFilterCount} matches exist outside these filters.`;
       }
       if (data.brandFallbackResults.length > 0 && data.brandFallbackName) {
         return `No exact match for ${truncateEcho(data.query)}. Showing ${data.brandFallbackResults.length} other ${data.brandFallbackName} companies.`;
       }
+      if (selectedStatesLabel) {
+        return `No company found under ${selectedStatesLabel}.`;
+      }
       return `No companies matched ${truncateEcho(data.query)}.`;
     }
     if (data.results.length === data.totalStrong) {
-      return `${data.totalStrong} ${data.totalStrong === 1 ? 'company' : 'companies'} found${
-        data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
-      }.`;
+      return `${data.totalStrong} ${data.totalStrong === 1 ? 'company' : 'companies'} found${data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
+        }.`;
     }
-    return `Showing ${data.results.length} of ${data.totalStrong} matching companies${
-      data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
-    }.`;
+    return `Showing ${data.results.length} of ${data.totalStrong} matching companies${data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
+      }.`;
   }, [
     isOverLimit,
     sanitizedInput.length,
@@ -461,6 +467,7 @@ export function SearchWorkspace({
     errorMsg,
     isOneChar,
     hasActiveFilters,
+    selectedStatesLabel,
     data,
   ]);
 
@@ -469,13 +476,10 @@ export function SearchWorkspace({
       ? `company-option-${allNavigableResults[selectedIndex].company.company_number}`
       : undefined;
 
-  const isEmptyIdle = !hasActiveSession && !isLoading && !errorMsg;
-
   return (
     <div
-      className={`mx-auto w-full max-w-3xl px-4 sm:px-6 ${
-        hasActiveSession ? 'py-2.5 sm:py-5' : 'py-8 sm:py-12'
-      }`}
+      className={`mx-auto w-full max-w-3xl px-4 sm:px-6 ${hasActiveSession ? 'py-2.5 sm:py-5' : 'py-8 sm:py-12'
+        }`}
       onKeyDown={handleKeyDown}
     >
       {/* Editorial masthead (compacts on all screen sizes once a query or filter exists) */}
@@ -501,9 +505,14 @@ export function SearchWorkspace({
           Company <span className="text-[#8f3ca8]">Search</span>
         </h1>
         {!hasActiveSession && (
-          <p id={helperId} className="mx-auto mt-2.5 max-w-xl text-[16px] leading-[1.6] text-[#4b5563] sm:text-[18px]">
-            Search by current name, former name, or company number (CIN).
-          </p>
+          <div id={helperId} className="mx-auto mt-2.5 max-w-xl">
+            <p className="text-[16px] leading-[1.6] text-[#4b5563] sm:text-[18px]">
+              Search by current name, former name, or company number (CIN).
+            </p>
+            <p className="mt-1 text-[14px] text-[#555c6b]">
+              For a company number, enter at least 6 characters.
+            </p>
+          </div>
         )}
       </header>
 
@@ -511,11 +520,10 @@ export function SearchWorkspace({
       <div
         className={
           hasActiveSession
-            ? `sticky top-0 z-30 -mx-4 mt-1.5 px-4 py-1 transition-shadow sm:-mx-6 sm:mt-2 sm:px-6 ${
-                isStickyPinned
-                  ? 'border-b border-[#e2e4ec] bg-white/95 shadow-[0_6px_20px_-10px_rgba(24,28,38,0.14)] backdrop-blur-sm'
-                  : 'bg-transparent'
-              }`
+            ? `sticky top-0 z-30 -mx-4 mt-1.5 px-4 py-1 transition-shadow sm:-mx-6 sm:mt-2 sm:px-6 ${isStickyPinned
+              ? 'border-b border-[#e2e4ec] bg-white/95 shadow-[0_6px_20px_-10px_rgba(24,28,38,0.14)] backdrop-blur-sm'
+              : 'bg-transparent'
+            }`
             : 'mt-7'
         }
       >
@@ -683,15 +691,16 @@ export function SearchWorkspace({
           </div>
 
           <div
-            className={`${
-              filtersOpenMobile ? 'mt-2.5 grid' : 'hidden'
-            } grid-cols-1 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:items-end`}
+            className={`${filtersOpenMobile ? 'mt-2.5 grid' : 'hidden'
+              } grid-cols-1 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:items-end`}
           >
             <MultiSelectFilter
               label="State"
-              allLabel="All states"
+              allLabel="All States"
               options={stateOptions}
               selected={selectedStates}
+              searchable
+              searchPlaceholder="Search state or union territory"
               onChange={(next) => {
                 setSelectedStates(next);
                 setSelectedIndex(-1);
@@ -700,7 +709,7 @@ export function SearchWorkspace({
 
             <MultiSelectFilter
               label="Status"
-              allLabel="All statuses"
+              allLabel="All Status"
               options={statusOptions}
               selected={selectedStatuses}
               onChange={(next) => {
@@ -722,15 +731,6 @@ export function SearchWorkspace({
         id="company-search-results"
         className={hasActiveSession ? 'mt-2 space-y-2.5 sm:mt-3.5 sm:space-y-3' : 'mt-7 space-y-5'}
       >
-        {/* State 1: Empty */}
-        {isEmptyIdle && (
-          <div className="pt-1 text-center">
-            <p className="text-[16px] leading-relaxed text-[#4b5563]">
-              Spelling mistakes are fine. For a company number, enter at least 6 characters.
-            </p>
-          </div>
-        )}
-
         {/* State 2: One character */}
         {isOneChar && !hasActiveFilters && !isLoading && (
           <div className="rounded-xl border border-[#e2e4ec] bg-white p-5 text-[16px] text-[#3a404c]">
@@ -795,19 +795,39 @@ export function SearchWorkspace({
                     {data.outsideFilterCount === 1 ? 'match' : 'matches'} outside these filters
                   </h2>
                   <p className="mt-1 text-[#4b5563]">
-                    No companies matched{' '}
-                    {data.query ? (
+                    {selectedStatesLabel ? (
                       <>
-                        “
-                        <span className="break-words font-medium text-[#181c26]">
-                          {truncateEcho(data.query)}
-                        </span>
-                        ”
+                        No company found under{' '}
+                        <span className="font-medium text-[#181c26]">{selectedStatesLabel}</span>
+                        {data.query ? (
+                          <>
+                            {' '}
+                            for “
+                            <span className="break-words font-medium text-[#181c26]">
+                              {truncateEcho(data.query)}
+                            </span>
+                            ”
+                          </>
+                        ) : null}
+                        {selectedStatusesLabel ? ` (${selectedStatusesLabel})` : ''}.
                       </>
                     ) : (
-                      'your query'
-                    )}{' '}
-                    within the selected state/status filters.
+                      <>
+                        No companies matched{' '}
+                        {data.query ? (
+                          <>
+                            “
+                            <span className="break-words font-medium text-[#181c26]">
+                              {truncateEcho(data.query)}
+                            </span>
+                            ”
+                          </>
+                        ) : (
+                          'your query'
+                        )}{' '}
+                        within the selected status filters.
+                      </>
+                    )}
                   </p>
                   <button
                     type="button"
@@ -825,11 +845,17 @@ export function SearchWorkspace({
               data.outsideFilterCount === 0 && (
                 <div className="rounded-xl border border-[#e2e4ec] bg-white p-5 text-[16px]">
                   <h2 className="text-[18px] font-semibold text-[#181c26]">
-                    No matches for “
-                    <span className="break-words">
-                      {truncateEcho(data.query || 'selected filters')}
-                    </span>
-                    ”
+                    {selectedStatesLabel && data.brandFallbackResults.length === 0 ? (
+                      <>No company found under {selectedStatesLabel}</>
+                    ) : (
+                      <>
+                        No matches for “
+                        <span className="break-words">
+                          {truncateEcho(data.query || 'selected filters')}
+                        </span>
+                        ”
+                      </>
+                    )}
                   </h2>
                   {data.brandFallbackResults.length > 0 && data.brandFallbackName ? (
                     <p className="mt-2 text-[#4b5563]">
@@ -841,20 +867,52 @@ export function SearchWorkspace({
                       Partial company number (CIN) searches require at least 6 alphanumeric
                       characters (such as U63241, MH2014, or 100000).
                     </p>
+                  ) : selectedStatesLabel ? (
+                    <p className="mt-2 text-[#4b5563]">
+                      {data.query ? (
+                        <>
+                          No company matching “
+                          <span className="break-words font-medium text-[#181c26]">
+                            {truncateEcho(data.query)}
+                          </span>
+                          ” was found under{' '}
+                          <span className="font-medium text-[#181c26]">{selectedStatesLabel}</span>
+                          {selectedStatusesLabel ? ` with status ${selectedStatusesLabel}` : ''}.
+                        </>
+                      ) : (
+                        <>
+                          No registered companies are recorded under{' '}
+                          <span className="font-medium text-[#181c26]">{selectedStatesLabel}</span>
+                          {selectedStatusesLabel ? ` with status ${selectedStatusesLabel}` : ''}{' '}
+                          across all {totalCompanies} records.
+                        </>
+                      )}
+                    </p>
                   ) : (
                     <p className="mt-2 text-[#4b5563]">
                       We searched current names, former names, and company numbers across all{' '}
                       {totalCompanies} records.
                     </p>
                   )}
+                  {hasActiveFilters && data.brandFallbackResults.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[#8f3ca8] px-4 py-2 text-[16px] font-medium text-white hover:bg-[#762c8d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#762c8d]"
+                    >
+                      Clear filters
+                    </button>
+                  )}
                   {data.brandFallbackResults.length === 0 && (
                     <div className="mt-3 border-t border-[#eff0f5] pt-3 text-[#3a404c]">
                       <p className="font-medium text-[#181c26]">Try next:</p>
                       <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                        {selectedStatesLabel && (
+                          <li>Select a different state or union territory, or clear filters</li>
+                        )}
                         <li>Use fewer words—for example, just the primary brand name</li>
                         <li>Check spelling or search by a former company name</li>
                         <li>Enter a full company number (CIN) or a 6+ character fragment</li>
-                        {hasActiveFilters && <li>Clear your state or status filters</li>}
                       </ul>
                     </div>
                   )}

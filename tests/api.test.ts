@@ -72,7 +72,17 @@ describe('API validation and route handlers', () => {
     const body = await res.json();
     expect(body.totalStrong).toBeGreaterThanOrEqual(5);
     expect(body.meta.totalCompanies).toBe(600);
+    expect(body.meta.states).toHaveLength(36);
     expect(body.meta.examples).toHaveLength(3);
+
+    const emptyStateReq = new NextRequest(
+      'http://localhost:3000/api/search?q=Manthan&state=Goa&page=1',
+    );
+    const emptyStateRes = await getSearch(emptyStateReq);
+    expect(emptyStateRes.status).toBe(200);
+    const emptyStateBody = await emptyStateRes.json();
+    expect(emptyStateBody.totalStrong).toBe(0);
+    expect(emptyStateBody.outsideFilterCount).toBeGreaterThan(0);
 
     const badReq = new NextRequest(
       `http://localhost:3000/api/search?q=${'x'.repeat(201)}`,

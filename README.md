@@ -32,7 +32,9 @@ python scripts/inspect_data.py
 ```
 
 ### Live Link & Deployment
-- **Live link:** Not deployed to a remote host in this environment (no Vercel credentials/deployment configured). Run locally in production mode via `npm run build && npm run start` (serves on `http://localhost:3000`) or deploy directly to Vercel (`vercel --prod`) with zero extra environment variables.
+- **Live link:** [filesure-company-search-production.up.railway.app](https://filesure-company-search-production.up.railway.app)
+- **Railway:** The root-level `railway.json` configures the production build, start command, and `/` health check. The service is deployed from this repository using the Railway CLI. To redeploy, run `railway up` from the linked project directory. No environment variables or database are required.
+- **Local production:** Run `npm run build && npm run start` (serves on `http://localhost:3000`).
 
 ---
 
