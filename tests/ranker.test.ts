@@ -101,4 +101,74 @@ describe('ranker & index unit tests', () => {
       'U36240MH2012PTC125756',
     ]);
   });
+
+  it('keeps brand-only fallback separate from weakResults for unmatched brand + sector queries', () => {
+    const resp = index.search('Aarohan Healthcare');
+    expect(resp.results).toEqual([]);
+    expect(resp.weakResults).toEqual([]);
+    expect(resp.brandFallbackName).toBe('Aarohan');
+    expect(resp.brandFallbackResults.length).toBeGreaterThan(0);
+    expect(resp.brandFallbackResults.every((r) => r.company.name.startsWith('Aarohan'))).toBe(true);
+    expect(resp.brandFallbackResults.every((r) => r.matchReason === 'Other Aarohan company')).toBe(
+      true,
+    );
+
+    const resp2 = index.search('Zephyrus Agro');
+    expect(resp2.results).toEqual([]);
+    expect(resp2.weakResults).toEqual([]);
+    expect(resp2.brandFallbackName).toBe('Zephyrus');
+    expect(resp2.brandFallbackResults.length).toBeGreaterThan(0);
+  });
+
+  it('matches "M/s. Everline Foods Pvt. Ltd." to the company formerly named Everline Foods Pvt Ltd', () => {
+    const resp = index.search('M/s. Everline Foods Pvt. Ltd.');
+    expect(resp.results.length).toBeGreaterThan(0);
+    expect(resp.results[0].company.company_number).toBe('U91543WB1991PTC100411');
+    expect(resp.results[0].tier).toBe('exact_old_name');
+    expect(resp.results[0].formerlyLabel).toBe('Formerly: Everline Foods Pvt Ltd');
+  });
+
+  it('handles leading honorifics, private-limited abbreviations, quotes, and trailing punctuation on both current and former names', () => {
+    const currentVariants = [
+      'M/s Parvatiya Trading Private Limited',
+      'M/s. Parvatiya Trading Private Limited',
+      'Messrs Parvatiya Trading Private Limited',
+      'Parvatiya Trading Pvt. Ltd.',
+      'Parvatiya Trading Pvt.Ltd',
+      'Parvatiya Trading (P) Ltd',
+      'Parvatiya Trading P. Ltd.',
+      '  "M/s.  Parvatiya   Trading   (P) Ltd.,"  ',
+    ];
+    for (const q of currentVariants) {
+      const resp = index.search(q);
+      expect(resp.results[0]?.company.company_number, `query: ${q}`).toBe('U77625KA1992PTC100548');
+      expect(resp.results[0]?.tier, `query: ${q}`).toBe('exact_current_name');
+    }
+
+    const formerVariants = [
+      'M/s Everline Foods Pvt Ltd',
+      'M/s. Everline Foods Pvt Ltd',
+      'Messrs Everline Foods Pvt Ltd',
+      'Everline Foods Pvt. Ltd.',
+      'Everline Foods Pvt.Ltd',
+      'Everline Foods (P) Ltd',
+      'Everline Foods P. Ltd.',
+      '  "M/s.   Everline   Foods   P. Ltd.";  ',
+    ];
+    for (const q of formerVariants) {
+      const resp = index.search(q);
+      expect(resp.results[0]?.company.company_number, `query: ${q}`).toBe('U91543WB1991PTC100411');
+      expect(resp.results[0]?.tier, `query: ${q}`).toBe('exact_old_name');
+      expect(resp.results[0]?.formerlyLabel, `query: ${q}`).toBe('Formerly: Everline Foods Pvt Ltd');
+    }
+  });
+
+  it('does not strip words merely starting with "Ms"', () => {
+    const resp = index.search('Msme Foods Pvt Ltd');
+    expect(resp.results).toEqual([]);
+    expect(resp.weakResults).toEqual([]);
+
+    const respPlain = index.search('Ms Everline Foods');
+    expect(respPlain.results).toEqual([]);
+  });
 });

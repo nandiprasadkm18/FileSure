@@ -26,7 +26,7 @@ export function HighlightText({ text, spans }: HighlightTextProps) {
       parts.push(
         <mark
           key={`m-${i}`}
-          className="rounded-[2px] bg-[#dff1ec] px-0.5 font-semibold text-[#0e3f34]"
+          className="rounded-[2px] bg-[#f1dff7] px-0.5 font-semibold text-[#5b1d70]"
         >
           {text.slice(start, end)}
         </mark>,

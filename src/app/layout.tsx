@@ -1,7 +1,7 @@
-import '@fontsource/eb-garamond/400.css';
-import '@fontsource/eb-garamond/500.css';
-import '@fontsource/eb-garamond/600.css';
-import '@fontsource/eb-garamond/700.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
 import type { Metadata } from 'next';
 import './globals.css';
 
@@ -19,9 +19,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className="min-h-screen antialiased selection:bg-[#e9f3f0] selection:text-[#114237]"
-        style={{ fontFamily: '"EB Garamond", Georgia, "Times New Roman", serif' }}
+        className="min-h-screen antialiased selection:bg-[#f6eef9] selection:text-[#622178]"
+        style={{
+          fontFamily:
+            '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        }}
       >
+        <div
+          aria-hidden="true"
+          className="plus-grid-backdrop pointer-events-none fixed inset-0 -z-20"
+        />
         <div
           aria-hidden="true"
           className="ambient-backdrop pointer-events-none fixed inset-0 -z-10"

@@ -36,6 +36,33 @@ export function normaliseCin(raw: string): string {
 }
 
 /**
+ * Strip surrounding quotes (straight or curly) and trailing sentence/list
+ * punctuation while keeping inner parentheses like "(India)" or "(P)" intact.
+ */
+function stripOuterQuotesAndPunctuation(raw: string): string {
+  let current = raw.trim();
+  let previous = '';
+  while (current !== previous) {
+    previous = current;
+    current = current.replace(/^[\s"'“”‘’`]+|[\s"'“”‘’`]+$/g, '');
+    current = current.replace(/[,.;:!?…]+$/g, '').trim();
+  }
+  return current;
+}
+
+/**
+ * Ignore a leading business honorific ("M/s", "M/s.", or "Messrs").
+ * Anchored at the start so words merely beginning with "Ms" (e.g. "Msme", "Ms")
+ * are never stripped.
+ */
+function stripLeadingHonorific(raw: string): string {
+  return raw.replace(
+    /^(?:(?:m\s*\/\s*s|messrs)\.(?=\s|,|$|[a-z0-9])|(?:m\s*\/\s*s|messrs)(?=\s|,|$))[\s,]*/i,
+    '',
+  );
+}
+
+/**
  * Normalise company name or text query while retaining legal-form and "India"
  * qualifiers for ranking.
  *
@@ -43,10 +70,21 @@ export function normaliseCin(raw: string): string {
  * were explicitly excluded for Phase 1 (documented under Future Work).
  */
 export function normaliseText(raw: string): string {
-  const spaced = raw
+  const unquoted = stripOuterQuotesAndPunctuation(raw);
+  const withoutHonorific = stripOuterQuotesAndPunctuation(stripLeadingHonorific(unquoted));
+  if (!withoutHonorific) {
+    return '';
+  }
+
+  const expanded = withoutHonorific
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/\(\s*india\s*\)/g, ' india ')
+    .replace(/\(\s*p\.?\s*\)\s*(?:ltd\.?|limited)(?=\s|$|[^a-z0-9])/g, ' private limited ')
+    .replace(/(?:^|(?<=[\s,]))p(?:\.\s*|\s+)(?:ltd\.?|limited)(?=\s|$|[^a-z0-9])/g, ' private limited ')
+    .replace(/(?:^|(?<=[\s,]))pvt\.?\s*ltd\.?(?=\s|$|[^a-z0-9])/g, ' private limited ');
+
+  const spaced = expanded
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -123,7 +161,7 @@ export function analyseCinQuery(raw: string): {
   cinCandidate: string | null;
   cinTooShort: boolean;
 } {
-  const trimmed = raw.trim();
+  const trimmed = stripOuterQuotesAndPunctuation(raw);
   if (!trimmed) {
     return { cinCandidate: null, cinTooShort: false };
   }

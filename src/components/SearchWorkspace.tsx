@@ -18,6 +18,9 @@ interface SearchWorkspaceProps {
   initialData: SearchResponse | null;
 }
 
+const EXAMPLE_LABELS = ['Name', 'Former name', 'Number'] as const;
+const MAX_ECHO_LENGTH = 60;
+
 const STATUS_DOTS: Record<CompanyStatus, string> = {
   Active: 'bg-[#176938]',
   Amalgamated: 'bg-[#1d4ed8]',
@@ -25,9 +28,14 @@ const STATUS_DOTS: Record<CompanyStatus, string> = {
   'Under Liquidation': 'bg-[#b45309]',
 };
 
+function truncateEcho(text: string): string {
+  if (text.length <= MAX_ECHO_LENGTH) return text;
+  return `${text.slice(0, MAX_ECHO_LENGTH - 1)}…`;
+}
+
 function buildSearchUrl(q: string, states: string[], statuses: string[]): string {
   const params = new URLSearchParams();
-  if (q) params.set('q', q);
+  if (q && q.length <= MAX_QUERY_LENGTH) params.set('q', q);
   if (states.length > 0) params.set('state', states.join(','));
   if (statuses.length > 0) params.set('status', statuses.join(','));
   const qs = params.toString();
@@ -57,7 +65,7 @@ export function SearchWorkspace({
   const requestSeqRef = useRef(0);
   const isFirstRenderRef = useRef(true);
   const lastDispatchedKeyRef = useRef<string | null>(
-    initialQuery || initialStates.length > 0 || initialStatuses.length > 0
+    initialData || initialQuery.length > MAX_QUERY_LENGTH
       ? makeFilterKey(initialQuery, initialStates, initialStatuses)
       : null,
   );
@@ -65,26 +73,24 @@ export function SearchWorkspace({
   const [rawInput, setRawInput] = useState(initialQuery);
   const [selectedStates, setSelectedStates] = useState<string[]>(initialStates);
   const [selectedStatuses, setSelectedStatuses] = useState<CompanyStatus[]>(initialStatuses);
-  const [filtersOpenMobile, setFiltersOpenMobile] = useState(
-    initialStates.length > 0 || initialStatuses.length > 0,
-  );
+  const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
 
   const [data, setData] = useState<SearchResponse | null>(initialData);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [isStickyPinned, setIsStickyPinned] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
 
   const sanitizedInput = useMemo(() => sanitizeRawQuery(rawInput), [rawInput]);
   const isOverLimit = sanitizedInput.length > MAX_QUERY_LENGTH;
-  const effectiveQuery = useMemo(
-    () => (isOverLimit ? sanitizedInput.slice(0, MAX_QUERY_LENGTH).trim() : sanitizedInput),
-    [isOverLimit, sanitizedInput],
-  );
-  const isOneChar = effectiveQuery.length === 1;
+  const effectiveQuery = isOverLimit ? '' : sanitizedInput;
+  const isOneChar = !isOverLimit && effectiveQuery.length === 1;
 
   const activeFilterCount = selectedStates.length + selectedStatuses.length;
   const hasActiveFilters = activeFilterCount > 0;
+  const hasActiveSession = Boolean(sanitizedInput.length > 0 || hasActiveFilters);
 
   const currentReturnHref = useMemo(
     () => buildSearchUrl(effectiveQuery, selectedStates, selectedStatuses),
@@ -107,7 +113,12 @@ export function SearchWorkspace({
 
   const allNavigableResults = useMemo<SearchResult[]>(() => {
     if (!data) return [];
-    return [...data.results, ...data.formerlyHighlights, ...data.weakResults];
+    return [
+      ...data.results,
+      ...data.formerlyHighlights,
+      ...data.weakResults,
+      ...data.brandFallbackResults,
+    ];
   }, [data]);
 
   const executeSearch = useCallback(
@@ -119,6 +130,16 @@ export function SearchWorkspace({
       append: boolean,
     ) => {
       lastDispatchedKeyRef.current = makeFilterKey(q, st, stat);
+      if (q.length > MAX_QUERY_LENGTH) {
+        abortRef.current?.abort();
+        setIsLoading(false);
+        setIsLoadingMore(false);
+        setErrorMsg(null);
+        setData(null);
+        setSelectedIndex(-1);
+        return;
+      }
+
       if (!q && st.length === 0 && stat.length === 0) {
         abortRef.current?.abort();
         setIsLoading(false);
@@ -181,6 +202,8 @@ export function SearchWorkspace({
                   results: [...prev.results, ...nextResp.results],
                   weakResults: prev.weakResults,
                   formerlyHighlights: prev.formerlyHighlights,
+                  brandFallbackName: prev.brandFallbackName,
+                  brandFallbackResults: prev.brandFallbackResults,
                 }
               : nextResp,
           );
@@ -219,9 +242,24 @@ export function SearchWorkspace({
         setRawInput(urlQ);
         setSelectedStates(urlStates);
         setSelectedStatuses(urlStatuses);
-        if (urlStates.length > 0 || urlStatuses.length > 0) setFiltersOpenMobile(true);
         void executeSearch(urlQ, urlStates, urlStatuses, 1, false);
       }
+      return;
+    }
+
+    if (isOverLimit) {
+      abortRef.current?.abort();
+      setIsLoading(false);
+      setIsLoadingMore(false);
+      setErrorMsg(null);
+      setData(null);
+      setSelectedIndex(-1);
+      lastDispatchedKeyRef.current = makeFilterKey(
+        sanitizedInput,
+        selectedStates,
+        selectedStatuses,
+      );
+      window.history.replaceState(null, '', buildSearchUrl('', selectedStates, selectedStatuses));
       return;
     }
 
@@ -248,6 +286,8 @@ export function SearchWorkspace({
 
     return () => window.clearTimeout(timer);
   }, [
+    isOverLimit,
+    sanitizedInput,
     effectiveQuery,
     selectedStates,
     selectedStatuses,
@@ -294,11 +334,32 @@ export function SearchWorkspace({
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
   }, []);
 
+  // Track scroll position so sticky bar elevates and Back-to-top appears once scrolled down
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setIsStickyPinned(y > 48);
+      setShowBackToTop(y > 160);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleBackToStart = useCallback(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+    if (!window.matchMedia('(pointer: coarse)').matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
   const handleClearAll = useCallback(() => {
     lastDispatchedKeyRef.current = makeFilterKey('', [], []);
     setRawInput('');
     setSelectedStates([]);
     setSelectedStatuses([]);
+    setFiltersOpenMobile(false);
     setErrorMsg(null);
     setData(null);
     setSelectedIndex(-1);
@@ -315,6 +376,7 @@ export function SearchWorkspace({
   const handleExampleClick = useCallback(
     (example: string) => {
       setRawInput(example);
+      setFiltersOpenMobile(false);
       setSelectedIndex(-1);
       const nextUrl = buildSearchUrl(example, selectedStates, selectedStatuses);
       window.history.pushState(null, '', nextUrl);
@@ -358,7 +420,7 @@ export function SearchWorkspace({
         router.push(
           `/company/${encodeURIComponent(chosen.company.company_number)}?returnTo=${encodeURIComponent(currentReturnHref)}`,
         );
-      } else if (!isOneChar) {
+      } else if (!isOverLimit && !isOneChar) {
         e.preventDefault();
         void executeSearch(effectiveQuery, selectedStates, selectedStatuses, 1, false);
       }
@@ -366,6 +428,9 @@ export function SearchWorkspace({
   };
 
   const liveAnnouncement = useMemo(() => {
+    if (isOverLimit) {
+      return `Search is ${sanitizedInput.length} characters. Please shorten it to ${MAX_QUERY_LENGTH} characters or fewer.`;
+    }
     if (isLoading) return 'Searching companies…';
     if (errorMsg) return errorMsg;
     if (isOneChar && !hasActiveFilters) {
@@ -376,46 +441,90 @@ export function SearchWorkspace({
       if (data.outsideFilterCount > 0) {
         return `No matches in current filters. ${data.outsideFilterCount} matches exist outside these filters.`;
       }
-      return `No companies matched ${data.query}.`;
+      if (data.brandFallbackResults.length > 0 && data.brandFallbackName) {
+        return `No exact match for ${truncateEcho(data.query)}. Showing ${data.brandFallbackResults.length} other ${data.brandFallbackName} companies.`;
+      }
+      return `No companies matched ${truncateEcho(data.query)}.`;
+    }
+    if (data.results.length === data.totalStrong) {
+      return `${data.totalStrong} ${data.totalStrong === 1 ? 'company' : 'companies'} found${
+        data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
+      }.`;
     }
     return `Showing ${data.results.length} of ${data.totalStrong} matching companies${
       data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
     }.`;
-  }, [isLoading, errorMsg, isOneChar, hasActiveFilters, data]);
+  }, [
+    isOverLimit,
+    sanitizedInput.length,
+    isLoading,
+    errorMsg,
+    isOneChar,
+    hasActiveFilters,
+    data,
+  ]);
 
   const activeDescendantId =
     selectedIndex >= 0 && allNavigableResults[selectedIndex]
       ? `company-option-${allNavigableResults[selectedIndex].company.company_number}`
       : undefined;
 
-  const isEmptyIdle = !effectiveQuery && !hasActiveFilters && !isLoading && !errorMsg;
+  const isEmptyIdle = !hasActiveSession && !isLoading && !errorMsg;
 
   return (
     <div
-      className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12"
+      className={`mx-auto w-full max-w-3xl px-4 sm:px-6 ${
+        hasActiveSession ? 'py-2.5 sm:py-5' : 'py-8 sm:py-12'
+      }`}
       onKeyDown={handleKeyDown}
     >
-      {/* Editorial masthead */}
+      {/* Editorial masthead (compacts on all screen sizes once a query or filter exists) */}
       <header className="text-center">
-        <p className="text-[13px] font-semibold uppercase tracking-[0.18em] text-[#17594a]">
-          FileSure · Registry Lookup
-        </p>
-        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-tight text-[#1a1d23] sm:text-[42px]">
-          Company Search
+        {!hasActiveSession && (
+          <p className="inline-flex items-center justify-center gap-2 text-[14px] font-semibold uppercase tracking-[0.18em] text-[#762c8d]">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="1" y="1" width="6" height="6" rx="1.2" fill="#8f3ca8" />
+              <rect x="9" y="1" width="6" height="3" rx="1" fill="#b468cc" />
+              <rect x="9" y="6" width="6" height="9" rx="1.2" fill="#8f3ca8" />
+              <rect x="1" y="9" width="6" height="6" rx="1.2" fill="#b468cc" />
+            </svg>
+            <span>FileSure</span>
+          </p>
+        )}
+        <h1
+          className={
+            hasActiveSession
+              ? 'mt-0 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#181c26] sm:text-[26px]'
+              : 'mt-2.5 text-[32px] font-bold leading-[1.15] tracking-[-0.025em] text-[#181c26] sm:text-[46px]'
+          }
+        >
+          Company <span className="text-[#8f3ca8]">Search</span>
         </h1>
-        <p id={helperId} className="mx-auto mt-2 max-w-xl text-[18px] text-[#4a505c]">
-          Search {totalCompanies} companies by current name, former name, or 21-character CIN.
-        </p>
+        {!hasActiveSession && (
+          <p id={helperId} className="mx-auto mt-2.5 max-w-xl text-[16px] leading-[1.6] text-[#4b5563] sm:text-[18px]">
+            Search by current name, former name, or company number (CIN).
+          </p>
+        )}
       </header>
 
-      {/* Search box & examples */}
-      <section aria-label="Company search controls" className="mt-7">
+      {/* Sticky search bar: keeps query visible & editable across long result lists */}
+      <div
+        className={
+          hasActiveSession
+            ? `sticky top-0 z-30 -mx-4 mt-1.5 px-4 py-1 transition-shadow sm:-mx-6 sm:mt-2 sm:px-6 ${
+                isStickyPinned
+                  ? 'border-b border-[#e2e4ec] bg-white/95 shadow-[0_6px_20px_-10px_rgba(24,28,38,0.14)] backdrop-blur-sm'
+                  : 'bg-transparent'
+              }`
+            : 'mt-7'
+        }
+      >
         <label htmlFor={inputId} className="sr-only">
-          Search by company name, former name, or CIN
+          Search by company name, former name, or company number (CIN)
         </label>
-        <div className="relative flex items-center rounded-xl border border-[#cfc8ba] bg-white shadow-xs focus-within:border-[#17594a] focus-within:ring-2 focus-within:ring-[#17594a]/20">
-          <span aria-hidden="true" className="pl-4 text-[#5a606d]">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <div className="relative flex w-full items-center rounded-xl border border-[#dcdde5] bg-white shadow-[0_8px_28px_-10px_rgba(24,28,38,0.12)] focus-within:border-[#8f3ca8] focus-within:ring-2 focus-within:ring-[#8f3ca8]/20">
+          <span aria-hidden="true" className="pl-2.5 text-[#646b77] sm:pl-4">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <circle cx="11" cy="11" r="7" />
               <path d="M20 20l-3.5-3.5" strokeLinecap="round" />
             </svg>
@@ -434,86 +543,153 @@ export function SearchWorkspace({
               setRawInput(e.target.value);
               setSelectedIndex(-1);
             }}
-            placeholder="Try “Manthan Logistics”, “Everline Foods Pvt Ltd”, or a CIN…"
+            placeholder="Company name, former name or number"
             autoComplete="off"
             spellCheck={false}
-            className="min-h-[52px] w-full min-w-0 bg-transparent px-3 py-3 text-[19px] text-[#1a1d23] placeholder:text-[#6f7684] focus:outline-none"
+            className="min-h-[48px] w-full min-w-0 bg-transparent px-2 py-2.5 text-[16px] text-[#181c26] placeholder:text-[14px] placeholder:text-[#646b77] focus:outline-none sm:min-h-[52px] sm:px-3 sm:py-3 sm:placeholder:text-[16px]"
           />
           {rawInput && (
             <button
               type="button"
               onClick={handleClearAll}
               aria-label="Clear search query"
-              className="mr-1.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-3 text-[15px] font-medium text-[#4a505c] hover:bg-[#f3efe7] hover:text-[#1a1d23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
+              className="mr-0.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg px-2 text-[14px] font-medium text-[#4b5563] hover:bg-[#f6eef9] hover:text-[#181c26] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8] sm:mr-1 sm:px-2.5"
             >
               Clear
             </button>
           )}
           <span
             aria-hidden="true"
-            className="mr-3 hidden rounded border border-[#ded8cc] bg-[#faf8f4] px-2 py-0.5 text-[13px] text-[#5a606d] sm:inline-block"
+            className="kbd-hint mr-2 rounded border border-[#e2e4ec] bg-[#f8f6fa] px-2 py-0.5 text-[14px] text-[#555c6b]"
           >
             /
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (isOverLimit || (isOneChar && !hasActiveFilters)) {
+                inputRef.current?.focus();
+                return;
+              }
+              if (!effectiveQuery && !hasActiveFilters) {
+                inputRef.current?.focus();
+                return;
+              }
+              if (window.scrollY > 120) {
+                const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+              }
+              void executeSearch(effectiveQuery, selectedStates, selectedStatuses, 1, false);
+            }}
+            className="m-1.5 inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#8f3ca8] px-3.5 text-[16px] font-medium text-white transition-colors hover:bg-[#762c8d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#762c8d] sm:px-5"
+          >
+            Search
+          </button>
         </div>
 
-        {/* Over-200-char warning */}
-        {isOverLimit && (
-          <p
-            role="alert"
-            className="mt-2 rounded-lg border border-[#f0cf88] bg-[#fef7e4] px-3.5 py-2 text-[15px] text-[#6c3807]"
+        {/* Applied filter chips live inside the sticky header so active filters stay visible on scroll */}
+        {hasActiveFilters && (
+          <div
+            aria-label="Applied filters"
+            className="mt-2 flex flex-wrap items-center gap-1.5 pb-1"
           >
-            Search queries are capped at {MAX_QUERY_LENGTH} characters (received{' '}
-            {sanitizedInput.length}). Searching the first {MAX_QUERY_LENGTH} characters only.
-          </p>
+            {selectedStates.map((st) => (
+              <button
+                key={`chip-state-${st}`}
+                type="button"
+                onClick={() =>
+                  setSelectedStates((prev) => prev.filter((item) => item !== st))
+                }
+                aria-label={`Remove state filter ${st}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#d9bbe5] bg-[#f6eef9] px-3 py-1 text-[14px] font-medium text-[#622178] hover:bg-[#eddaf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
+              >
+                <span>State: {st}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            {selectedStatuses.map((s) => (
+              <button
+                key={`chip-status-${s}`}
+                type="button"
+                onClick={() =>
+                  setSelectedStatuses((prev) => prev.filter((item) => item !== s))
+                }
+                aria-label={`Remove status filter ${s}`}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#d9bbe5] bg-[#f6eef9] px-3 py-1 text-[14px] font-medium text-[#622178] hover:bg-[#eddaf5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
+              >
+                <span>Status: {s}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex min-h-[44px] items-center px-2 text-[14px] font-medium text-[#762c8d] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Examples & Multi-select filters */}
+      <section aria-label="Company search controls">
+
+        {/* Over-200-char guidance (never searches truncated text) */}
+        {isOverLimit && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-[#f0cf88] bg-[#fef7e4] p-4 text-[16px] text-[#6c3807]"
+          >
+            <p className="font-semibold">
+              Your search is {sanitizedInput.length} characters long.
+            </p>
+            <p className="mt-1">
+              Please shorten it to {MAX_QUERY_LENGTH} characters or fewer to search.
+            </p>
+          </div>
         )}
 
-        {/* 3 clickable examples */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[15px]">
-          <span className="text-[#4a505c]">Examples:</span>
-          {examples.map((ex) => (
-            <button
-              key={ex}
-              type="button"
-              onClick={() => handleExampleClick(ex)}
-              className="tabular-lining min-h-[44px] rounded-full border border-[#dcd5c8] bg-white px-3.5 py-1.5 text-[15px] font-medium text-[#1a1d23] transition-colors hover:border-[#17594a] hover:bg-[#e9f3f0] hover:text-[#114237] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
+        {/* 3 clickable examples (hidden on all screen sizes once a query or filter exists) */}
+        {!hasActiveSession && (
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-[14px]">
+            <span className="text-[#646b77]">Try</span>
+            {examples.map((ex, idx) => (
+              <button
+                key={ex}
+                type="button"
+                onClick={() => handleExampleClick(ex)}
+                className="tabular-lining min-h-[44px] cursor-pointer rounded-full border border-[#dfe1e8] bg-white px-3.5 py-1.5 text-[14px] text-[#4b5563] shadow-[0_1px_2px_rgba(24,28,38,0.04)] transition-colors hover:border-[#8f3ca8] hover:bg-[#f6eef9] hover:text-[#622178] focus-visible:border-[#8f3ca8] focus-visible:bg-[#f6eef9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
+              >
+                <span className="text-[#555c6b]">{EXAMPLE_LABELS[idx] ?? 'Example'}:</span>{' '}
+                <span className="text-[#181c26]">{ex}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Multi-select State & Status filters */}
-        <div className="mt-4">
-          <div className="flex items-center justify-between sm:hidden">
+        <div className={hasActiveSession ? 'mt-2 sm:mt-2.5' : 'mt-5'}>
+          <div className="flex items-center justify-between gap-2 sm:hidden">
             <button
               type="button"
               onClick={() => setFiltersOpenMobile((o) => !o)}
               aria-expanded={filtersOpenMobile}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#d6cfc2] bg-white px-4 py-2 text-[16px] font-medium text-[#1a1d23] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-between rounded-lg border border-[#dcdde5] bg-white px-4 py-2 text-[16px] font-medium text-[#181c26] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
             >
               <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
               <span aria-hidden="true">{filtersOpenMobile ? '▲' : '▼'}</span>
             </button>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="min-h-[44px] px-3 text-[15px] font-medium text-[#17594a] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-              >
-                Clear filters
-              </button>
-            )}
           </div>
 
           <div
             className={`${
-              filtersOpenMobile ? 'mt-3 grid' : 'hidden'
-            } grid-cols-1 gap-3 sm:mt-0 sm:grid sm:grid-cols-[1fr_1fr_auto] sm:items-end`}
+              filtersOpenMobile ? 'mt-2.5 grid' : 'hidden'
+            } grid-cols-1 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:items-end`}
           >
             <MultiSelectFilter
               label="State"
-              allLabel={`All states (${states.length})`}
+              allLabel="All states"
               options={stateOptions}
               selected={selectedStates}
               onChange={(next) => {
@@ -532,53 +708,7 @@ export function SearchWorkspace({
                 setSelectedIndex(-1);
               }}
             />
-
-            <div className="hidden sm:block">
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={handleClearFilters}
-                  className="min-h-[44px] rounded-lg border border-[#d6cfc2] bg-white px-4 py-2 text-[15px] font-medium text-[#17594a] hover:bg-[#e9f3f0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
           </div>
-
-          {/* Active multi-filter removable chips */}
-          {hasActiveFilters && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {selectedStates.map((st) => (
-                <button
-                  key={`chip-state-${st}`}
-                  type="button"
-                  onClick={() =>
-                    setSelectedStates((prev) => prev.filter((item) => item !== st))
-                  }
-                  aria-label={`Remove state filter ${st}`}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#a9cfc4] bg-[#e9f3f0] px-3 py-1 text-[14px] font-medium text-[#114237] hover:bg-[#d8ebe5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-                >
-                  <span>State: {st}</span>
-                  <span aria-hidden="true">×</span>
-                </button>
-              ))}
-              {selectedStatuses.map((s) => (
-                <button
-                  key={`chip-status-${s}`}
-                  type="button"
-                  onClick={() =>
-                    setSelectedStatuses((prev) => prev.filter((item) => item !== s))
-                  }
-                  aria-label={`Remove status filter ${s}`}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#a9cfc4] bg-[#e9f3f0] px-3 py-1 text-[14px] font-medium text-[#114237] hover:bg-[#d8ebe5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-                >
-                  <span>Status: {s}</span>
-                  <span aria-hidden="true">×</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 
@@ -588,40 +718,25 @@ export function SearchWorkspace({
       </div>
 
       {/* Main dynamic results / state region */}
-      <main id="company-search-results" className="mt-7 space-y-5">
+      <main
+        id="company-search-results"
+        className={hasActiveSession ? 'mt-2 space-y-2.5 sm:mt-3.5 sm:space-y-3' : 'mt-7 space-y-5'}
+      >
         {/* State 1: Empty */}
         {isEmptyIdle && (
-          <div className="rounded-xl border border-[#e2ddd3] bg-white/90 p-5 text-[17px] text-[#3a404c]">
-            <h2 className="text-[20px] font-semibold text-[#1a1d23]">
-              How to verify a company quickly
-            </h2>
-            <ul className="mt-2.5 list-disc space-y-1.5 pl-5">
-              <li>
-                Type a <strong>current or former company name</strong>—minor typos,{' '}
-                <code>Pvt Ltd</code> vs <code>Private Limited</code>, and split brand words (like{' '}
-                <em>blue peak</em>) are handled automatically.
-              </li>
-              <li>
-                Paste a full <strong>21-character CIN</strong> or any <strong>6+ character fragment</strong>{' '}
-                (such as <code>MH2014</code> or <code>100000</code>).
-              </li>
-              <li>
-                Multiple entities often share the exact same registered name; compare{' '}
-                <strong>CIN, state, status, incorporation date, and paid-up capital</strong> on each card.
-              </li>
-            </ul>
+          <div className="pt-1 text-center">
+            <p className="text-[16px] leading-relaxed text-[#4b5563]">
+              Spelling mistakes are fine. For a company number, enter at least 6 characters.
+            </p>
           </div>
         )}
 
         {/* State 2: One character */}
         {isOneChar && !hasActiveFilters && !isLoading && (
-          <div className="rounded-xl border border-[#e2ddd3] bg-white p-5 text-[17px] text-[#3a404c]">
-            <p className="font-medium text-[#1a1d23]">
-              Please type a bit more to search.
-            </p>
-            <p className="mt-1 text-[16px] text-[#4a505c]">
-              Enter at least <strong>2 characters</strong> for a company name, or{' '}
-              <strong>6+ characters</strong> for a partial CIN.
+          <div className="rounded-xl border border-[#e2e4ec] bg-white p-5 text-[16px] text-[#3a404c]">
+            <p className="font-medium text-[#181c26]">Please type a bit more to search.</p>
+            <p className="mt-1 text-[#4b5563]">
+              Enter at least 2 characters for a company name, or 6+ characters for a partial CIN.
             </p>
           </div>
         )}
@@ -632,14 +747,14 @@ export function SearchWorkspace({
             {[0, 1, 2].map((k) => (
               <div
                 key={k}
-                className="h-[154px] animate-pulse rounded-xl border border-[#e2ddd3] bg-white p-5"
+                className="h-[154px] animate-pulse rounded-xl border border-[#e2e4ec] bg-white p-5"
               >
-                <div className="h-6 w-2/3 rounded bg-[#ece7dc]" />
+                <div className="h-6 w-2/3 rounded bg-[#ecebf2]" />
                 <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <div className="h-8 rounded bg-[#f2eee6]" />
-                  <div className="h-8 rounded bg-[#f2eee6]" />
-                  <div className="h-8 rounded bg-[#f2eee6]" />
-                  <div className="h-8 rounded bg-[#f2eee6]" />
+                  <div className="h-8 rounded bg-[#f3f2f7]" />
+                  <div className="h-8 rounded bg-[#f3f2f7]" />
+                  <div className="h-8 rounded bg-[#f3f2f7]" />
+                  <div className="h-8 rounded bg-[#f3f2f7]" />
                 </div>
               </div>
             ))}
@@ -647,13 +762,13 @@ export function SearchWorkspace({
         )}
 
         {/* State 8: Server or network error */}
-        {errorMsg && !isLoading && (
+        {errorMsg && !isLoading && !isOverLimit && (
           <div
             role="alert"
-            className="rounded-xl border border-[#f4b6b6] bg-[#fdecec] p-5 text-[#7f1d1d]"
+            className="rounded-xl border border-[#f4b6b6] bg-[#fdecec] p-5 text-[16px] text-[#7f1d1d]"
           >
-            <p className="font-semibold text-[18px]">Search temporarily unavailable</p>
-            <p className="mt-1 text-[16px]">{errorMsg}</p>
+            <p className="text-[18px] font-semibold">Search temporarily unavailable</p>
+            <p className="mt-1">{errorMsg}</p>
             <button
               type="button"
               onClick={() =>
@@ -667,74 +782,132 @@ export function SearchWorkspace({
         )}
 
         {/* Results loaded */}
-        {!isLoading && !errorMsg && data && (
+        {!isLoading && !errorMsg && !isOverLimit && data && (
           <>
             {/* State 5: Filters hide all matches */}
-            {data.totalStrong === 0 && data.totalWeak === 0 && data.outsideFilterCount > 0 && (
-              <div className="rounded-xl border border-[#e2ddd3] bg-white p-5">
-                <h2 className="text-[20px] font-semibold text-[#1a1d23]">
-                  <span className="tabular-lining">{data.outsideFilterCount}</span>{' '}
-                  {data.outsideFilterCount === 1 ? 'match' : 'matches'} outside these filters
-                </h2>
-                <p className="mt-1 text-[16px] text-[#4a505c]">
-                  No companies matched{' '}
-                  {data.query ? (
-                    <>
-                      “<span className="break-words font-medium text-[#1a1d23]">{data.query}</span>”
-                    </>
-                  ) : (
-                    'your query'
-                  )}{' '}
-                  within the selected state/status filters.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleClearFilters}
-                  className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[#17594a] px-4 py-2 text-[16px] font-medium text-white hover:bg-[#114237] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
-                >
-                  Clear filters
-                </button>
-              </div>
-            )}
-
-            {/* State 4 & 7: No matches at all */}
-            {data.totalStrong === 0 && data.totalWeak === 0 && data.outsideFilterCount === 0 && (
-              <div className="rounded-xl border border-[#e2ddd3] bg-white p-5">
-                <h2 className="text-[21px] font-semibold text-[#1a1d23]">
-                  No matches for “
-                  <span className="break-words">{data.query || 'selected filters'}</span>”
-                </h2>
-                {data.cinTooShort ? (
-                  <p className="mt-2 text-[16px] text-[#4a505c]">
-                    Partial CIN searches require at least <strong>6 alphanumeric characters</strong>{' '}
-                    (for example <code>U63241</code>, <code>MH2014</code>, or <code>100000</code>).
+            {data.totalStrong === 0 &&
+              data.totalWeak === 0 &&
+              data.brandFallbackResults.length === 0 &&
+              data.outsideFilterCount > 0 && (
+                <div className="rounded-xl border border-[#e2e4ec] bg-white p-5 text-[16px]">
+                  <h2 className="text-[18px] font-semibold text-[#181c26]">
+                    <span className="tabular-lining">{data.outsideFilterCount}</span>{' '}
+                    {data.outsideFilterCount === 1 ? 'match' : 'matches'} outside these filters
+                  </h2>
+                  <p className="mt-1 text-[#4b5563]">
+                    No companies matched{' '}
+                    {data.query ? (
+                      <>
+                        “
+                        <span className="break-words font-medium text-[#181c26]">
+                          {truncateEcho(data.query)}
+                        </span>
+                        ”
+                      </>
+                    ) : (
+                      'your query'
+                    )}{' '}
+                    within the selected state/status filters.
                   </p>
-                ) : (
-                  <p className="mt-2 text-[16px] text-[#4a505c]">
-                    We searched current names, former names, and company numbers across all{' '}
-                    {totalCompanies} records.
-                  </p>
-                )}
-                <div className="mt-3 border-t border-[#efeae1] pt-3 text-[16px] text-[#3a404c]">
-                  <p className="font-medium text-[#1a1d23]">Try next:</p>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-5">
-                    <li>Use fewer words—for example, just the primary brand name</li>
-                    <li>Check spelling or search by a former company name</li>
-                    <li>Enter a full 21-character CIN or a 6+ character fragment</li>
-                    {hasActiveFilters && <li>Clear your state or status filters</li>}
-                  </ul>
+                  <button
+                    type="button"
+                    onClick={handleClearFilters}
+                    className="mt-4 inline-flex min-h-[44px] items-center rounded-lg bg-[#8f3ca8] px-4 py-2 text-[16px] font-medium text-white hover:bg-[#762c8d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#762c8d]"
+                  >
+                    Clear filters
+                  </button>
                 </div>
-              </div>
+              )}
+
+            {/* State 4 & 7: No matches at all (including brand + sector mismatch) */}
+            {data.totalStrong === 0 &&
+              data.totalWeak === 0 &&
+              data.outsideFilterCount === 0 && (
+                <div className="rounded-xl border border-[#e2e4ec] bg-white p-5 text-[16px]">
+                  <h2 className="text-[18px] font-semibold text-[#181c26]">
+                    No matches for “
+                    <span className="break-words">
+                      {truncateEcho(data.query || 'selected filters')}
+                    </span>
+                    ”
+                  </h2>
+                  {data.brandFallbackResults.length > 0 && data.brandFallbackName ? (
+                    <p className="mt-2 text-[#4b5563]">
+                      No {data.brandFallbackName} company matched that full name or sector across
+                      all {totalCompanies} records.
+                    </p>
+                  ) : data.cinTooShort ? (
+                    <p className="mt-2 text-[#4b5563]">
+                      Partial company number (CIN) searches require at least 6 alphanumeric
+                      characters (such as U63241, MH2014, or 100000).
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-[#4b5563]">
+                      We searched current names, former names, and company numbers across all{' '}
+                      {totalCompanies} records.
+                    </p>
+                  )}
+                  {data.brandFallbackResults.length === 0 && (
+                    <div className="mt-3 border-t border-[#eff0f5] pt-3 text-[#3a404c]">
+                      <p className="font-medium text-[#181c26]">Try next:</p>
+                      <ul className="mt-1.5 list-disc space-y-1 pl-5">
+                        <li>Use fewer words—for example, just the primary brand name</li>
+                        <li>Check spelling or search by a former company name</li>
+                        <li>Enter a full company number (CIN) or a 6+ character fragment</li>
+                        {hasActiveFilters && <li>Clear your state or status filters</li>}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {/* Brand-only fallback (explicitly named by brand, separate from "Did you mean") */}
+            {data.brandFallbackResults.length > 0 && data.brandFallbackName && (
+              <section
+                aria-label={`Other ${data.brandFallbackName} companies`}
+                className="space-y-3"
+              >
+                <h2 className="text-[18px] font-semibold text-[#181c26]">
+                  Other {data.brandFallbackName} companies
+                </h2>
+                <div className="space-y-3">
+                  {data.brandFallbackResults.map((res, bIdx) => {
+                    const globalIdx =
+                      data.results.length +
+                      data.formerlyHighlights.length +
+                      data.weakResults.length +
+                      bIdx;
+                    return (
+                      <CompanyCard
+                        key={`brand-${res.company.company_number}`}
+                        id={`company-option-${res.company.company_number}`}
+                        result={res}
+                        isSelected={selectedIndex === globalIdx}
+                        returnHref={currentReturnHref}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
             )}
 
             {/* Strong results list */}
             {data.results.length > 0 && (
               <section aria-label="Matching companies">
-                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-[16px] text-[#4a505c]">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-[14px] text-[#4b5563]">
                   <p className="tabular-lining">
-                    Showing <strong className="text-[#1a1d23]">{data.results.length}</strong> of{' '}
-                    <strong className="text-[#1a1d23]">{data.totalStrong}</strong>{' '}
-                    {data.totalStrong === 1 ? 'company' : 'companies'}
+                    {data.results.length === data.totalStrong ? (
+                      <>
+                        <strong className="text-[#181c26]">{data.totalStrong}</strong>{' '}
+                        {data.totalStrong === 1 ? 'company' : 'companies'}
+                      </>
+                    ) : (
+                      <>
+                        Showing <strong className="text-[#181c26]">{data.results.length}</strong> of{' '}
+                        <strong className="text-[#181c26]">{data.totalStrong}</strong>{' '}
+                        {data.totalStrong === 1 ? 'company' : 'companies'}
+                      </>
+                    )}
                     {data.outsideFilterCount > 0 && (
                       <span> ({data.outsideFilterCount} more outside active filters)</span>
                     )}
@@ -743,14 +916,14 @@ export function SearchWorkspace({
                     <button
                       type="button"
                       onClick={handleClearFilters}
-                      className="min-h-[44px] text-[15px] font-medium text-[#17594a] underline underline-offset-4"
+                      className="min-h-[44px] text-[14px] font-medium text-[#762c8d] underline underline-offset-4"
                     >
                       Show all ({data.totalStrong + data.outsideFilterCount})
                     </button>
                   )}
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {data.results.map((res, idx) => (
                     <CompanyCard
                       key={`${res.company.company_number}-${res.matchSource}`}
@@ -764,11 +937,11 @@ export function SearchWorkspace({
 
                 {/* Page 1 Formerly highlights when >20 current hits filled page 1 */}
                 {data.formerlyHighlights.length > 0 && (
-                  <div className="mt-6 rounded-xl border border-[#d6cfc2] bg-[#f7f4ec] p-4">
-                    <h2 className="text-[18px] font-semibold text-[#1a1d23]">
+                  <div className="mt-6 rounded-xl border border-[#d9bbe5] bg-[#faf6fc] p-4">
+                    <h2 className="text-[18px] font-semibold text-[#181c26]">
                       Formerly matching ({data.formerlyHighlights.length} shown on page 1)
                     </h2>
-                    <p className="mt-0.5 text-[15px] text-[#4a505c]">
+                    <p className="mt-0.5 text-[16px] text-[#4b5563]">
                       These companies previously operated under a matching name before renaming.
                     </p>
                     <div className="mt-3 space-y-3">
@@ -803,7 +976,7 @@ export function SearchWorkspace({
                           true,
                         )
                       }
-                      className="inline-flex min-h-[44px] items-center rounded-lg border border-[#17594a] bg-white px-6 py-2.5 text-[16px] font-medium text-[#17594a] transition-colors hover:bg-[#e9f3f0] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17594a]"
+                      className="inline-flex min-h-[44px] items-center rounded-lg border border-[#8f3ca8] bg-white px-6 py-2.5 text-[16px] font-medium text-[#762c8d] transition-colors hover:bg-[#f6eef9] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8]"
                     >
                       {isLoadingMore
                         ? 'Loading more…'
@@ -821,16 +994,16 @@ export function SearchWorkspace({
                 className="rounded-xl border border-[#ebd7ad] bg-[#fefaf0] p-4 sm:p-5"
               >
                 <div className="mb-3">
-                  <h2 className="text-[19px] font-semibold text-[#6c3807]">
+                  <h2 className="text-[18px] font-semibold text-[#6c3807]">
                     {data.weakResults[0].tier === 'close_cin'
                       ? 'Close number (not an exact CIN match)'
                       : 'Did you mean'}
                   </h2>
-                  <p className="text-[15px] text-[#7c4a15]">
+                  <p className="text-[16px] text-[#7c4a15]">
                     {data.weakResults[0].tier === 'close_cin'
                       ? 'Found a company number differing by 1 character. Verify carefully before relying on it.'
                       : data.totalStrong === 0
-                        ? `No exact matches for “${data.query}”. Showing closest spelling matches:`
+                        ? `No exact matches for “${truncateEcho(data.query)}”. Showing closest spelling matches:`
                         : 'Weaker spelling suggestions (kept separate from strong matches above):'}
                   </p>
                 </div>
@@ -855,6 +1028,18 @@ export function SearchWorkspace({
           </>
         )}
       </main>
+
+      {hasActiveSession && showBackToTop && (
+        <button
+          type="button"
+          onClick={handleBackToStart}
+          aria-label="Back to top"
+          className="fixed bottom-5 right-4 z-30 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-[#d4d6e0] bg-white/95 px-4 py-2 text-[14px] font-medium text-[#181c26] shadow-[0_6px_20px_-6px_rgba(24,28,38,0.2)] backdrop-blur-sm transition-colors hover:border-[#8f3ca8] hover:bg-[#f6eef9] hover:text-[#762c8d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8f3ca8] sm:right-6"
+        >
+          <span aria-hidden="true">↑</span>
+          <span>Back to top</span>
+        </button>
+      )}
     </div>
   );
 }

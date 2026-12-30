@@ -439,6 +439,8 @@ export function matchesFilters(record: CompanyRecord, filters?: SearchFilters): 
 export interface RankOutput {
   strong: SearchResult[];
   weak: SearchResult[];
+  brandFallbackName: string | null;
+  brandFallback: SearchResult[];
 }
 
 export function rankCompanies(
@@ -447,12 +449,12 @@ export function rankCompanies(
   duplicateCountMap: Map<string, number>,
 ): RankOutput {
   if (!parsed.trimmed) {
-    return { strong: [], weak: [] };
+    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
   }
 
   // CIN mode
   if (parsed.cinTooShort) {
-    return { strong: [], weak: [] };
+    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
   }
 
   if (parsed.cinCandidate) {
@@ -496,6 +498,8 @@ export function rankCompanies(
       return {
         strong: strongEvals.map((ev) => toSearchResult(ev, duplicateCountMap, qCin)),
         weak: [],
+        brandFallbackName: null,
+        brandFallback: [],
       };
     }
 
@@ -522,10 +526,12 @@ export function rankCompanies(
       return {
         strong: [],
         weak: close.map((ev) => toSearchResult(ev, duplicateCountMap, qCin)),
+        brandFallbackName: null,
+        brandFallback: [],
       };
     }
 
-    return { strong: [], weak: [] };
+    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
   }
 
   // Name / Old-Name mode
@@ -565,43 +571,75 @@ export function rankCompanies(
     }
   }
 
-  // Brand-only fallback suggestions when a 2+ word query like "Aarohan Healthcare" had 0 full matches
+  // Brand-only fallback when brand + sector (2+ words) had no full match:
+  // kept separate from "Did you mean" and explicitly labelled with the brand name.
+  let brandFallbackName: string | null = null;
+  let brandFallbackEvals: CandidateEval[] = [];
   if (
     strongEvals.length === 0 &&
     filteredTypos.length === 0 &&
     parsed.nameNorm.coreTokens.length >= 2
   ) {
-    const brandTokens = parsed.nameNorm.coreTokens.filter((t) => !SECTOR_WORDS.has(t));
-    if (brandTokens.length > 0) {
-      const brandFallback: CandidateEval[] = [];
+    const brandTokens = Array.from(
+      new Set(parsed.nameNorm.coreTokens.filter((t) => !SECTOR_WORDS.has(t))),
+    );
+    if (brandTokens.length === 1) {
+      const bt = brandTokens[0];
+      const matches: Array<{ ev: CandidateEval; dist: number; displayBrand: string }> = [];
       for (const item of indexedCompanies) {
-        const matchedBrand = item.nameNorm.coreTokens.find((ct) =>
-          brandTokens.some(
-            (bt) => ct === bt || (bt.length >= 4 && damerauLevenshtein(bt, ct) <= 1),
-          ),
-        );
-        if (matchedBrand) {
-          brandFallback.push({
-            indexed: item,
-            tier: 'typo',
-            matchSource: 'name',
-            isWeak: true,
-            matchReason: `Did you mean another "${matchedBrand}" company?`,
-            variantScore: 0,
-            subScore: 0,
-            totalEdits: 1,
-            matchedTokens: [matchedBrand],
-            highlightMode: 'tokens',
+        let bestBrandToken: string | null = null;
+        let bestDist = Infinity;
+        for (const ct of item.nameNorm.coreTokens) {
+          if (SECTOR_WORDS.has(ct)) continue;
+          if (ct === bt) {
+            bestBrandToken = ct;
+            bestDist = 0;
+            break;
+          }
+          if (bt.length >= 4 && Math.abs(ct.length - bt.length) <= 1) {
+            const d = damerauLevenshtein(bt, ct);
+            if (d === 1 && d < bestDist) {
+              bestDist = 1;
+              bestBrandToken = ct;
+            }
+          }
+        }
+        if (bestBrandToken) {
+          const displayWord =
+            item.record.name.split(/\s+/).find((w) => w.toLowerCase() === bestBrandToken) ??
+            bestBrandToken;
+          matches.push({
+            dist: bestDist,
+            displayBrand: displayWord,
+            ev: {
+              indexed: item,
+              tier: 'typo',
+              matchSource: 'name',
+              isWeak: true,
+              matchReason: `Other ${displayWord} company`,
+              variantScore: 0,
+              subScore: 0,
+              totalEdits: bestDist,
+              matchedTokens: [bestBrandToken],
+              highlightMode: 'tokens',
+            },
           });
         }
       }
-      brandFallback.sort(compareEvals);
-      filteredTypos = brandFallback.slice(0, 5);
+      if (matches.length > 0) {
+        matches.sort((a, b) => a.dist - b.dist || compareEvals(a.ev, b.ev));
+        const minDist = matches[0].dist;
+        const bestMatches = matches.filter((m) => m.dist === minDist);
+        brandFallbackName = bestMatches[0].displayBrand;
+        brandFallbackEvals = bestMatches.map((m) => m.ev).slice(0, 5);
+      }
     }
   }
 
   return {
     strong: strongEvals.map((ev) => toSearchResult(ev, duplicateCountMap)),
     weak: filteredTypos.map((ev) => toSearchResult(ev, duplicateCountMap)),
+    brandFallbackName,
+    brandFallback: brandFallbackEvals.map((ev) => toSearchResult(ev, duplicateCountMap)),
   };
 }

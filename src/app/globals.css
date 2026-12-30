@@ -1,29 +1,29 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #faf8f4;
+  --bg-page: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f3efe7;
-  --border-hairline: #e2ddd3;
-  --ink-primary: #1a1d23;
-  --ink-secondary: #4a505c;
-  --accent: #17594a;
-  --accent-hover: #114237;
-  --accent-soft: #e9f3f0;
+  --bg-subtle: #f8f6fa;
+  --border-hairline: #e2e4ec;
+  --ink-primary: #181c26;
+  --ink-secondary: #4b5563;
+  --accent: #8f3ca8;
+  --accent-hover: #762c8d;
+  --accent-soft: #f6eef9;
 }
 
 @keyframes slowAmbientShift {
   0% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.45;
+    opacity: 0.75;
   }
   50% {
-    transform: translate3d(1.5%, -1.5%, 0) scale(1.04);
-    opacity: 0.65;
+    transform: translate3d(1%, -1%, 0) scale(1.03);
+    opacity: 0.95;
   }
   100% {
     transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.45;
+    opacity: 0.75;
   }
 }
 
@@ -40,10 +40,10 @@
 
 html,
 body {
-  background-color: var(--bg-paper);
+  background-color: var(--bg-page);
   color: var(--ink-primary);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
   font-variant-numeric: lining-nums tabular-nums;
   font-feature-settings: "lnum" 1, "tnum" 1;
   overflow-x: clip;
@@ -59,15 +59,33 @@ input[type="search"]::-webkit-search-cancel-button {
   appearance: none;
 }
 
+.plus-grid-backdrop {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 11.5v9M11.5 16h9' stroke='%23dad4e4' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.95));
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.95));
+}
+
 .ambient-backdrop {
   background:
-    radial-gradient(60% 45% at 18% 12%, rgba(23, 89, 74, 0.06), transparent 70%),
-    radial-gradient(50% 45% at 84% 18%, rgba(164, 134, 84, 0.07), transparent 72%);
+    radial-gradient(56% 52% at 6% 12%, rgba(168, 85, 247, 0.14), transparent 70%),
+    radial-gradient(54% 52% at 94% 16%, rgba(251, 186, 134, 0.16), transparent 72%),
+    radial-gradient(46% 40% at 50% 0%, rgba(216, 180, 254, 0.08), transparent 74%);
   animation: slowAmbientShift 28s ease-in-out infinite;
 }
 
 .card-enter {
   animation: cardEnter 160ms ease-out both;
+}
+
+.kbd-hint {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kbd-hint {
+    display: inline-block;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

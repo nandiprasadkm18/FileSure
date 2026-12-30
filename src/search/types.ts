@@ -89,6 +89,8 @@ export interface SearchResponse {
   results: SearchResult[];
   weakResults: SearchResult[];
   formerlyHighlights: SearchResult[];
+  brandFallbackName: string | null;
+  brandFallbackResults: SearchResult[];
   totalStrong: number;
   totalWeak: number;
   outsideFilterCount: number;

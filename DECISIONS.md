@@ -98,3 +98,9 @@ This log records key architectural, ranking, and product decisions made for File
 - **Alternatives:** Native `<select multiple>` (poor UX on desktop and mobile) or keeping single-value `<select>`.
 - **Reason:** CAs and lawyers frequently screen across multiple statuses (e.g., `Strike Off` + `Under Liquidation`, or `Active` + `Amalgamated`) or multiple states simultaneously; custom checkbox dropdowns preserve ≥44px touch targets and editorial styling.
 - **What changed:** Updated `SearchFilters` in `types.ts`, `ranker.ts`, `index.ts`, `apiValidation.ts`, `page.tsx`, `MultiSelectFilter.tsx`, `SearchWorkspace.tsx`, and tests.
+
+## D-16: Brand fallback separation, strict >200-char stop, 4-size scale, and 360px fold budget
+- **Decision:** Separate brand-only fallbacks into `brandFallbackName` / `brandFallbackResults` under `"Other <Brand> companies"` (never `"Did you mean"`); stop searching and ask to shorten when >200 chars (never echoing >60 chars); enforce a strict 4-size type scale (`14px`, `17px`, `21px`, `32px`); compact header, hide examples, and collapse filters on `360px` once a query exists so card 1's name, status, CIN, and state sit inside the top `400px`.
+- **Alternatives:** Truncate and search >200 chars silently, keep 7–9 font sizes, or keep full example chips visible above mobile results.
+- **Reason:** Identified during the 4-criteria audit at `1440px` and `360px`: 500-char paste produced misleading `"Did you mean"` unrelated-sector hits, 7–9 text sizes cluttered hierarchy, and mobile examples pushed card 1 down to `y=647px`.
+- **What changed:** Updated `types.ts`, `ranker.ts`, `index.ts`, `page.tsx`, `CompanyCard.tsx`, `MultiSelectFilter.tsx`, `SearchWorkspace.tsx`, `company/[number]/page.tsx`, `ranker.test.ts`, and `search.spec.ts`.

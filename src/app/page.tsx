@@ -33,7 +33,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const statuses = index.getAllStatuses();
 
   const urlParams = new URLSearchParams();
-  if (rawQ) urlParams.set('q', rawQ.slice(0, 200));
+  if (rawQ) urlParams.set('q', rawQ);
   appendAll(urlParams, 'state', sp.state);
   appendAll(urlParams, 'status', sp.status);
 

@@ -51,4 +51,47 @@ describe('normaliser', () => {
     // 8-letter brand word has no digits, so must not be treated as CIN
     expect(analyseCinQuery('Bluepeak')).toEqual({ cinCandidate: null, cinTooShort: false });
   });
+
+  it('ignores leading M/s, M/s., and Messrs while keeping words that merely start with Ms', () => {
+    expect(normaliseText('M/s Everline Foods Pvt Ltd')).toBe('everline foods private limited');
+    expect(normaliseText('M/s. Everline Foods Pvt. Ltd.')).toBe('everline foods private limited');
+    expect(normaliseText('Messrs Everline Foods Pvt Ltd')).toBe('everline foods private limited');
+    expect(normaliseText('Messrs. Parvatiya Trading Private Limited')).toBe(
+      'parvatiya trading private limited',
+    );
+
+    // Words merely starting with "Ms" must never be stripped
+    expect(normaliseText('Msme Foods Pvt Ltd')).toBe('msme foods private limited');
+    expect(normaliseText('Msquare Chemicals Private Limited')).toBe(
+      'msquare chemicals private limited',
+    );
+    expect(normaliseText('Ms Trading Limited')).toBe('ms trading limited');
+  });
+
+  it('normalises Pvt. Ltd., Pvt.Ltd, (P) Ltd, and P. Ltd. to Private Limited', () => {
+    const forms = [
+      'Everline Foods Pvt. Ltd.',
+      'Everline Foods Pvt.Ltd',
+      'Everline Foods (P) Ltd',
+      'Everline Foods P. Ltd.',
+    ];
+    for (const form of forms) {
+      const parsed = parseNormalisedName(form);
+      expect(parsed.normalised).toBe('everline foods private limited');
+      expect(parsed.legalForm).toBe('private');
+      expect(parsed.coreTokens).toEqual(['everline', 'foods']);
+    }
+  });
+
+  it('ignores trailing punctuation, surrounding quotes, and extra spaces', () => {
+    expect(normaliseText('  "M/s.   Everline   Foods   Pvt. Ltd.,"  ')).toBe(
+      'everline foods private limited',
+    );
+    expect(normaliseText("  'Parvatiya Trading (P) Ltd.';  ")).toBe(
+      'parvatiya trading private limited',
+    );
+    expect(normaliseText('“Messrs   Everline   Foods   P. Ltd.”...')).toBe(
+      'everline foods private limited',
+    );
+  });
 });

@@ -83,6 +83,8 @@ export class InMemorySearchIndex implements SearchIndex {
           results: paged,
           weakResults: [],
           formerlyHighlights: [],
+          brandFallbackName: null,
+          brandFallbackResults: [],
           totalStrong: filtered.length,
           totalWeak: 0,
           outsideFilterCount: 0,
@@ -98,6 +100,8 @@ export class InMemorySearchIndex implements SearchIndex {
         results: [],
         weakResults: [],
         formerlyHighlights: [],
+        brandFallbackName: null,
+        brandFallbackResults: [],
         totalStrong: 0,
         totalWeak: 0,
         outsideFilterCount: 0,
@@ -108,7 +112,11 @@ export class InMemorySearchIndex implements SearchIndex {
       };
     }
 
-    const { strong, weak } = rankCompanies(parsed, this.indexed, this.duplicateCountMap);
+    const { strong, weak, brandFallbackName, brandFallback } = rankCompanies(
+      parsed,
+      this.indexed,
+      this.duplicateCountMap,
+    );
 
     const hasActiveFilter = Boolean(
       (filters?.states?.length ?? 0) > 0 || (filters?.statuses?.length ?? 0) > 0,
@@ -119,9 +127,15 @@ export class InMemorySearchIndex implements SearchIndex {
     const filteredWeak = hasActiveFilter
       ? weak.filter((r) => matchesFilters(r.company, filters))
       : weak;
+    const filteredBrandFallback = hasActiveFilter
+      ? brandFallback.filter((r) => matchesFilters(r.company, filters))
+      : brandFallback;
 
     const outsideFilterCount = hasActiveFilter
-      ? strong.length + weak.length - (filteredStrong.length + filteredWeak.length)
+      ? strong.length +
+        weak.length +
+        brandFallback.length -
+        (filteredStrong.length + filteredWeak.length + filteredBrandFallback.length)
       : 0;
 
     const start = (safePage - 1) * safePageSize;
@@ -142,6 +156,9 @@ export class InMemorySearchIndex implements SearchIndex {
       results: pagedResults,
       weakResults: safePage === 1 ? filteredWeak : [],
       formerlyHighlights,
+      brandFallbackName:
+        safePage === 1 && filteredBrandFallback.length > 0 ? brandFallbackName : null,
+      brandFallbackResults: safePage === 1 ? filteredBrandFallback : [],
       totalStrong: filteredStrong.length,
       totalWeak: filteredWeak.length,
       outsideFilterCount,
