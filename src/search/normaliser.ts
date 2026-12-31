@@ -78,7 +78,6 @@ export function normaliseText(raw: string): string {
 
   const expanded = withoutHonorific
     .toLowerCase()
-    .replace(/&/g, ' and ')
     .replace(/\(\s*india\s*\)/g, ' india ')
     .replace(/\(\s*p\.?\s*\)\s*(?:ltd\.?|limited)(?=\s|$|[^a-z0-9])/g, ' private limited ')
     .replace(/(?:^|(?<=[\s,]))p(?:\.\s*|\s+)(?:ltd\.?|limited)(?=\s|$|[^a-z0-9])/g, ' private limited ')
@@ -95,6 +94,7 @@ export function normaliseText(raw: string): string {
 
   return spaced
     .split(' ')
+    .filter((token) => token !== 'and')
     .map((token) => {
       if (token === 'pvt') return 'private';
       if (token === 'ltd') return 'limited';

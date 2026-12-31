@@ -439,8 +439,34 @@ export function matchesFilters(record: CompanyRecord, filters?: SearchFilters): 
 export interface RankOutput {
   strong: SearchResult[];
   weak: SearchResult[];
+  correctedQuery: string | null;
   brandFallbackName: string | null;
   brandFallback: SearchResult[];
+}
+
+function buildCorrectedQuery(ev: CandidateEval): string {
+  const sourceText =
+    ev.matchSource === 'old_name' && ev.indexed.record.old_name
+      ? ev.indexed.record.old_name
+      : ev.indexed.record.name;
+  const sourceWords = sourceText.split(/\s+/).filter(Boolean);
+  const used = new Set<number>();
+  const displayWords: string[] = [];
+
+  for (const token of ev.matchedTokens) {
+    const idx = sourceWords.findIndex((w, i) => {
+      if (used.has(i)) return false;
+      const clean = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return clean === token;
+    });
+    if (idx >= 0) {
+      used.add(idx);
+      displayWords.push(sourceWords[idx].replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, ''));
+    } else {
+      displayWords.push(token.charAt(0).toUpperCase() + token.slice(1));
+    }
+  }
+  return displayWords.join(' ');
 }
 
 export function rankCompanies(
@@ -449,12 +475,12 @@ export function rankCompanies(
   duplicateCountMap: Map<string, number>,
 ): RankOutput {
   if (!parsed.trimmed) {
-    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
+    return { strong: [], weak: [], correctedQuery: null, brandFallbackName: null, brandFallback: [] };
   }
 
   // CIN mode
   if (parsed.cinTooShort) {
-    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
+    return { strong: [], weak: [], correctedQuery: null, brandFallbackName: null, brandFallback: [] };
   }
 
   if (parsed.cinCandidate) {
@@ -498,6 +524,7 @@ export function rankCompanies(
       return {
         strong: strongEvals.map((ev) => toSearchResult(ev, duplicateCountMap, qCin)),
         weak: [],
+        correctedQuery: null,
         brandFallbackName: null,
         brandFallback: [],
       };
@@ -526,12 +553,13 @@ export function rankCompanies(
       return {
         strong: [],
         weak: close.map((ev) => toSearchResult(ev, duplicateCountMap, qCin)),
+        correctedQuery: null,
         brandFallbackName: null,
         brandFallback: [],
       };
     }
 
-    return { strong: [], weak: [], brandFallbackName: null, brandFallback: [] };
+    return { strong: [], weak: [], correctedQuery: null, brandFallbackName: null, brandFallback: [] };
   }
 
   // Name / Old-Name mode
@@ -636,9 +664,15 @@ export function rankCompanies(
     }
   }
 
+  const correctedQuery =
+    strongEvals.length === 0 && filteredTypos.length > 0
+      ? buildCorrectedQuery(filteredTypos[0])
+      : null;
+
   return {
     strong: strongEvals.map((ev) => toSearchResult(ev, duplicateCountMap)),
     weak: filteredTypos.map((ev) => toSearchResult(ev, duplicateCountMap)),
+    correctedQuery,
     brandFallbackName,
     brandFallback: brandFallbackEvals.map((ev) => toSearchResult(ev, duplicateCountMap)),
   };

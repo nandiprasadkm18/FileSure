@@ -187,4 +187,150 @@ describe('ranker & index unit tests', () => {
     const respPlain = index.search('Ms Everline Foods');
     expect(respPlain.results).toEqual([]);
   });
+
+  it('matches Manthan Logistics connectors, joined/reordered strong forms, typos with corrected label, and zzqxv empty', () => {
+    const baseline = index.search('Manthan Logistics', undefined, 1, 50);
+    const expectedCins = new Set(baseline.results.map((r) => r.company.company_number));
+    expect(expectedCins.size).toBe(7);
+
+    const strongQueries = [
+      'Manthan & Logistics',
+      'Manthan + Logistics',
+      'Manthan and Logistics',
+      'Manthan-Logistics',
+      'Manthan, Logistics',
+      'Manthan/Logistics',
+      'Manthan_Logistics',
+      'ManthanLogistics',
+      'Logistics Manthan',
+    ];
+    for (const q of strongQueries) {
+      const resp = index.search(q, undefined, 1, 50);
+      expect(resp.weakResults, `expected no weak results for strong query "${q}"`).toEqual([]);
+      expect(new Set(resp.results.map((r) => r.company.company_number)), `strong "${q}"`).toEqual(
+        expectedCins,
+      );
+    }
+
+    const typoQueries = [
+      'Mantan Logistics',
+      'Manthan Logistcs',
+      'Mnathan Logisitcs',
+      'Manthen Logistic',
+    ];
+    for (const q of typoQueries) {
+      const resp = index.search(q, undefined, 1, 50);
+      expect(resp.results, `expected weak-only results for typo query "${q}"`).toEqual([]);
+      expect(resp.correctedQuery, `correctedQuery for "${q}"`).toBe('Manthan Logistics');
+      expect(
+        new Set(resp.weakResults.map((r) => r.company.company_number)),
+        `typo "${q}"`,
+      ).toEqual(expectedCins);
+    }
+
+    const nonsense = index.search('zzqxv');
+    expect(nonsense.results).toEqual([]);
+    expect(nonsense.weakResults).toEqual([]);
+    expect(nonsense.brandFallbackResults).toEqual([]);
+
+    // Former name variations work identically to "Everline Foods"
+    const everlineBase = new Set(
+      index.search('Everline Foods', undefined, 1, 50).results.map((r) => r.company.company_number),
+    );
+    expect(everlineBase.has('U91543WB1991PTC100411')).toBe(true);
+    for (const q of ['Everline & Foods', 'Everline-Foods', 'EverlineFoods', 'Foods Everline']) {
+      const r = index.search(q, undefined, 1, 50);
+      expect(new Set(r.results.map((x) => x.company.company_number)), `former "${q}"`).toEqual(
+        everlineBase,
+      );
+    }
+    for (const q of ['Evrline Foods', 'Everline Fods']) {
+      const r = index.search(q, undefined, 1, 50);
+      expect(r.correctedQuery).toBe('Everline Foods');
+      expect(new Set(r.weakResults.map((x) => x.company.company_number)), `former typo "${q}"`).toEqual(
+        everlineBase,
+      );
+    }
+  });
+
+  it('handles connector, joined/reordered, and typo variations across 25 distinct dataset company names', () => {
+    // Pick 25 unique (brand, sector) pairs from the real dataset (one per distinct brand)
+    const records = loadCompaniesFromCsv();
+    const seenBrands = new Set<string>();
+    const pairs: Array<{ brand: string; sector: string }> = [];
+
+    for (const rec of records) {
+      const words = rec.name.split(/\s+/);
+      const brand = words[0];
+      const sector = words[1];
+      if (!brand || !sector || seenBrands.has(brand)) continue;
+      if (brand === 'Manthan' && sector === 'Logistics') continue;
+      seenBrands.add(brand);
+      pairs.push({ brand, sector });
+      if (pairs.length >= 25) break;
+    }
+    expect(pairs.length).toBeGreaterThanOrEqual(20);
+
+    const dropChar = (w: string, idx: number) => w.slice(0, idx) + w.slice(idx + 1);
+    const swapMid = (w: string) => {
+      const i = Math.min(1, w.length - 2);
+      return w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+    };
+    const swapVowel = (w: string) => {
+      const repl: Record<string, string> = { a: 'e', e: 'a', i: 'e', o: 'u', u: 'o' };
+      for (let i = 1; i < w.length - 1; i++) {
+        const ch = w[i].toLowerCase();
+        if (repl[ch]) return w.slice(0, i) + repl[ch] + w.slice(i + 1);
+      }
+      return w;
+    };
+
+    const failures: string[] = [];
+    for (const { brand, sector } of pairs) {
+      const baseQuery = `${brand} ${sector}`;
+      const baseResp = index.search(baseQuery, undefined, 1, 50);
+      const baseCins = new Set(baseResp.results.map((r) => r.company.company_number));
+      if (baseCins.size === 0) {
+        failures.push(`${baseQuery}: baseline had 0 results`);
+        continue;
+      }
+
+      const strongVars = [
+        `${brand} & ${sector}`,
+        `${brand} + ${sector}`,
+        `${brand} and ${sector}`,
+        `${brand}-${sector}`,
+        `${brand}, ${sector}`,
+        `${brand}/${sector}`,
+        `${brand}_${sector}`,
+        `${brand}${sector}`,
+        `${sector} ${brand}`,
+      ];
+      for (const v of strongVars) {
+        const r = index.search(v, undefined, 1, 50);
+        const got = new Set(r.results.map((x) => x.company.company_number));
+        if (got.size !== baseCins.size || ![...baseCins].every((c) => got.has(c))) {
+          failures.push(`strong "${v}" -> got ${got.size}, expected ${baseCins.size}`);
+        }
+      }
+
+      const typoVars = [
+        `${dropChar(brand, 2)} ${sector}`,
+        `${brand} ${dropChar(sector, Math.max(2, sector.length - 2))}`,
+        `${swapMid(brand)} ${swapMid(sector)}`,
+        `${swapVowel(brand)} ${sector.endsWith('s') ? sector.slice(0, -1) : swapMid(sector)}`,
+      ];
+      for (const v of typoVars) {
+        const r = index.search(v, undefined, 1, 50);
+        const got = new Set(r.weakResults.map((x) => x.company.company_number));
+        if (got.size !== baseCins.size || ![...baseCins].every((c) => got.has(c))) {
+          failures.push(
+            `typo "${v}" (base ${baseQuery}) -> got ${got.size} [${[...got].slice(0, 3)}], expected ${baseCins.size}, correctedQuery=${r.correctedQuery}`,
+          );
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+  });
 });

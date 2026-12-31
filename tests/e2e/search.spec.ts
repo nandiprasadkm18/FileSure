@@ -123,13 +123,26 @@ test.describe('FileSure Company Search E2E', () => {
     await expect(page.getByText('7 companies', { exact: true })).toBeVisible();
   });
 
-  test('typo match shows Did you mean section separated from strong results', async ({ page }) => {
+  test('typo match shows corrected "Showing results for" section separated from strong results', async ({
+    page,
+  }) => {
     await page.goto('/');
     await searchInput(page).fill('Flaconry Chemicals');
 
-    await expect(page.getByRole('heading', { name: 'Did you mean' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Showing results for Falconry Chemicals' }),
+    ).toBeVisible();
     await expect(page.getByText('Falconry Chemicals Limited')).toBeVisible();
     await expect(page.getByText('Did you mean (close spelling)')).toBeVisible();
+
+    await searchInput(page).fill('Mantan Logistics');
+    await expect(
+      page.getByRole('heading', { name: 'Showing results for Manthan Logistics' }),
+    ).toBeVisible();
+    await expect(page.getByText('Manthan Logistics Private Limited').first()).toBeVisible();
+
+    await searchInput(page).fill('Manthan & Logistics');
+    await expect(page.getByText('7 companies', { exact: true })).toBeVisible();
   });
 
   test('brand + sector with zero match states no match and lists brand companies under separate brand heading', async ({

@@ -400,3 +400,35 @@ Spelling mistakes are fine. For a company number, enter at least 6 characters re
 ````
 - **Outcome:** Removed the bottom empty-state helper block (`"Spelling mistakes are fine. For a company number, enter at least 6 characters."`) and placed `"For a company number, enter at least 6 characters."` directly beneath `"Search by current name, former name, or company number (CIN)."` in `src/components/SearchWorkspace.tsx`, updated `tests/e2e/search.spec.ts`, and verified `typecheck`, `lint`, `vitest` (22/22), `next build`, and `playwright` (24/24).
 - **My verdict:** 
+
+---
+
+## Entry #20
+- **Date & Time:** 2026-12-31 17:41:15 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+Bug and improvement: typing mistakes must still find the right company.
+"Manthan & Logistics" must return all Manthan Logistics companies as
+strong matches.
+
+1. Add failing tests first, then report the root cause.
+2. Ignore connectors and punctuation between words: & + and , . - / _
+   Do this in the normaliser, only for whole words or symbols ("and"
+   inside a word must stay).
+3. Strong matches (same words after cleaning):
+   "Manthan & Logistics", "Manthan and Logistics", "Manthan-Logistics",
+   "Manthan, Logistics", "ManthanLogistics", "Logistics Manthan"
+4. Close matches, shown with "Showing results for Manthan Logistics":
+   "Mantan Logistics", "Manthan Logistcs", "Mnathan Logisitcs",
+   "Manthen Logistic"
+5. Each query above must return the same set of companies as
+   "Manthan Logistics".
+6. Do not loosen matching so much that another brand or sector appears.
+   "zzqxv" must still return nothing.
+7. Repeat these variation types on at least 20 other company names,
+   generated from the dataset, and report every failure.
+````
+- **Outcome:** Added failing tests first (`tests/normaliser.test.ts`, `tests/ranker.test.ts`), removed `.replace(/&/g, ' and ')` and filtered whole-word `'and'` in `normaliseText` (`src/search/normaliser.ts`) while keeping `'and'` inside words and stripping `& + , . - / _`, added `correctedQuery` (`buildCorrectedQuery`) in `src/search/types.ts`, `src/search/ranker.ts`, `src/search/index.ts`, and rendered `"Showing results for {correctedQuery}"` in `src/components/SearchWorkspace.tsx`; verified `typecheck`, `lint`, `vitest` (25/25 including 62/62 golden set and 325 variations across 25 dataset names with 0 failures), `next build`, and `playwright` (24/24).
+- **My verdict:** 

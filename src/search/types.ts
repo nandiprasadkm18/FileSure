@@ -86,6 +86,7 @@ export interface SearchFilters {
 
 export interface SearchResponse {
   query: string;
+  correctedQuery: string | null;
   results: SearchResult[];
   weakResults: SearchResult[];
   formerlyHighlights: SearchResult[];

@@ -455,8 +455,12 @@ export function SearchWorkspace({
       return `No companies matched ${truncateEcho(data.query)}.`;
     }
     if (data.results.length === data.totalStrong) {
-      return `${data.totalStrong} ${data.totalStrong === 1 ? 'company' : 'companies'} found${data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
-        }.`;
+      if (data.totalStrong === 0 && data.correctedQuery && data.weakResults.length > 0) {
+        return `Showing ${data.weakResults.length} results for ${data.correctedQuery}.`;
+      }
+      return `${data.totalStrong} ${data.totalStrong === 1 ? 'company' : 'companies'} found${
+        data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
+      }.`;
     }
     return `Showing ${data.results.length} of ${data.totalStrong} matching companies${data.totalWeak > 0 ? `, plus ${data.totalWeak} close suggestions` : ''
       }.`;
@@ -1055,7 +1059,9 @@ export function SearchWorkspace({
                   <h2 className="text-[18px] font-semibold text-[#6c3807]">
                     {data.weakResults[0].tier === 'close_cin'
                       ? 'Close number (not an exact CIN match)'
-                      : 'Did you mean'}
+                      : data.totalStrong === 0 && data.correctedQuery
+                        ? `Showing results for ${data.correctedQuery}`
+                        : 'Did you mean'}
                   </h2>
                   <p className="text-[16px] text-[#7c4a15]">
                     {data.weakResults[0].tier === 'close_cin'

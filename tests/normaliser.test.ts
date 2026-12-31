@@ -13,7 +13,7 @@ describe('normaliser', () => {
     expect(normaliseText('  Orchidale  Electricals, (India) Pvt. Ltd.  ')).toBe(
       'orchidale electricals india private limited',
     );
-    expect(normaliseText('Alpha & Beta')).toBe('alpha and beta');
+    expect(normaliseText('Alpha & Beta')).toBe('alpha beta');
   });
 
   it('treats Pvt Ltd as Private Limited while distinguishing Limited vs Private Limited', () => {
@@ -93,5 +93,21 @@ describe('normaliser', () => {
     expect(normaliseText('“Messrs   Everline   Foods   P. Ltd.”...')).toBe(
       'everline foods private limited',
     );
+  });
+
+  it('ignores connectors & + and , . - / _ between words while keeping "and" inside words', () => {
+    expect(normaliseText('Manthan & Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan + Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan and Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan-Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan, Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan.Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan / Logistics')).toBe('manthan logistics');
+    expect(normaliseText('Manthan_Logistics')).toBe('manthan logistics');
+
+    // "and" inside words must remain intact
+    expect(normaliseText('Chandika & Foods')).toBe('chandika foods');
+    expect(normaliseText('Sandhya + Land and Trading')).toBe('sandhya land trading');
+    expect(normaliseText('Bandhan-Logistics')).toBe('bandhan logistics');
   });
 });

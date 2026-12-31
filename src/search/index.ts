@@ -123,6 +123,7 @@ export class InMemorySearchIndex implements SearchIndex {
         const paged = filtered.slice(start, start + safePageSize);
         return {
           query: parsed.trimmed,
+          correctedQuery: null,
           results: paged,
           weakResults: [],
           formerlyHighlights: [],
@@ -140,6 +141,7 @@ export class InMemorySearchIndex implements SearchIndex {
 
       return {
         query: parsed.trimmed,
+        correctedQuery: null,
         results: [],
         weakResults: [],
         formerlyHighlights: [],
@@ -155,7 +157,7 @@ export class InMemorySearchIndex implements SearchIndex {
       };
     }
 
-    const { strong, weak, brandFallbackName, brandFallback } = rankCompanies(
+    const { strong, weak, correctedQuery, brandFallbackName, brandFallback } = rankCompanies(
       parsed,
       this.indexed,
       this.duplicateCountMap,
@@ -196,6 +198,10 @@ export class InMemorySearchIndex implements SearchIndex {
 
     return {
       query: parsed.trimmed,
+      correctedQuery:
+        safePage === 1 && filteredStrong.length === 0 && filteredWeak.length > 0
+          ? correctedQuery
+          : null,
       results: pagedResults,
       weakResults: safePage === 1 ? filteredWeak : [],
       formerlyHighlights,
