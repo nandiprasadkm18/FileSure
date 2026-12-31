@@ -432,3 +432,16 @@ strong matches.
 ````
 - **Outcome:** Added failing tests first (`tests/normaliser.test.ts`, `tests/ranker.test.ts`), removed `.replace(/&/g, ' and ')` and filtered whole-word `'and'` in `normaliseText` (`src/search/normaliser.ts`) while keeping `'and'` inside words and stripping `& + , . - / _`, added `correctedQuery` (`buildCorrectedQuery`) in `src/search/types.ts`, `src/search/ranker.ts`, `src/search/index.ts`, and rendered `"Showing results for {correctedQuery}"` in `src/components/SearchWorkspace.tsx`; verified `typecheck`, `lint`, `vitest` (25/25 including 62/62 golden set and 325 variations across 25 dataset names with 0 failures), `next build`, and `playwright` (24/24).
 - **My verdict:** 
+
+---
+
+## Entry #21
+- **Date & Time:** 2026-12-31 18:26:32 +05:30
+- **Tool:** Antigravity
+- **Model:** Gemini Hydrogen (High thinking)
+- **Prompt:**
+````text
+update the readme file with latest update and screenshorts 
+````
+- **Outcome:** Captured 6 up-to-date desktop (`1440×900`) and mobile (`360×780`) screenshots into `docs/screenshots/` (`desktop-landing.png`, `desktop-state-search.png`, `desktop-results.png`, `desktop-sticky-scroll.png`, `desktop-detail.png`, `mobile-results.png`) and updated `README.md` with the latest UI theme, Inter typography, sticky header/filter chips + Back-to-top, searchable 36-state/UT filter, connector/honorific/abbreviation/typo improvements, and current test results.
+- **My verdict:** 
